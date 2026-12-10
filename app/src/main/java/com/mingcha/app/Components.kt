@@ -28,6 +28,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -222,5 +223,38 @@ fun StatTile(label: String, value: String, hint: String, modifier: Modifier = Mo
         )
         Spacer(Modifier.height(2.dp))
         Text(hint, fontSize = 11.sp, color = MC.Dim.copy(alpha = 0.75f))
+    }
+}
+
+/** 极简柱状图：不引图表库，够看趋势就行。 */
+@Composable
+fun BarChart(
+    values: List<Long>,
+    modifier: Modifier = Modifier,
+    barColor: Color = MC.Primary,
+    height: Dp = 58.dp,
+) {
+    val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        if (values.isEmpty()) return@Canvas
+        val gap = 4.dp.toPx()
+        val n = values.size
+        val rawW = ((size.width - gap * (n - 1)) / n)
+        val barW = minOf(rawW, 24.dp.toPx())
+        val totalW = barW * n + gap * (n - 1)
+        val startX = (size.width - totalW) / 2f
+        val radius = CornerRadius(barW / 2f, barW / 2f)
+        values.forEachIndexed { i, v ->
+            val h = (v.toFloat() / max) * size.height
+            val hh = if (v > 0) h.coerceAtLeast(barW * 0.55f) else 0f
+            val x = startX + i * (barW + gap)
+            val color = if (i == values.lastIndex) barColor else barColor.copy(alpha = 0.32f)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(x, size.height - hh),
+                size = Size(barW, hh),
+                cornerRadius = radius,
+            )
+        }
     }
 }

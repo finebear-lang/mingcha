@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,9 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 @Composable
-fun DetailScreen(app: AppEntry, onBack: () -> Unit) {
+fun DetailScreen(app: AppEntry, history: List<DayPoint>, onBack: () -> Unit) {
     val ctx = LocalContext.current
 
     Column(Modifier.fillMaxSize()) {
@@ -150,6 +156,10 @@ fun DetailScreen(app: AppEntry, onBack: () -> Unit) {
                         Modifier.weight(1f),
                     )
                 }
+            }
+
+            item {
+                AppHistoryCard(history)
             }
 
             if (app.specials.isNotEmpty()) {
@@ -286,4 +296,76 @@ private fun InfoRow(label: String, value: String) {
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun AppHistoryCard(history: List<DayPoint>) {
+    var metric by remember { mutableStateOf(0) }
+    val values = history.map { if (metric == 0) it.usage else it.net }
+    val cur = history.takeLast(7)
+    val prev = history.dropLast(7).takeLast(7)
+    val curSum = if (metric == 0) cur.sumOf { it.usage } else cur.sumOf { it.net }
+    val prevSum = if (metric == 0) prev.sumOf { it.usage } else prev.sumOf { it.net }
+    val hasData = history.any { it.usage > 0 || it.net > 0 }
+
+    CardBox {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("近 14 天", style = MaterialTheme.typography.titleMedium, color = MC.Text)
+                Spacer(Modifier.weight(1f))
+                MetricChip("时长", metric == 0) { metric = 0 }
+                Spacer(Modifier.width(6.dp))
+                MetricChip("流量", metric == 1) { metric = 1 }
+            }
+            Spacer(Modifier.height(12.dp))
+            BarChart(
+                values = values,
+                barColor = if (metric == 0) MC.Primary else MC.Mint,
+                height = 66.dp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (metric == 0) "本周 ${formatDuration(curSum)}" else "本周 ${formatBytes(curSum)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                )
+                Spacer(Modifier.weight(1f))
+                val d = deltaText(curSum, prevSum)
+                Text(
+                    when {
+                        !hasData -> "暂无历史"
+                        d == null -> ""
+                        else -> "较前 7 天 $d"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) MC.Primary.copy(alpha = 0.18f) else MC.Surface2)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text,
+            fontSize = 11.5.sp,
+            color = if (selected) MC.Primary else MC.Dim,
+        )
+    }
+}
+
+private fun deltaText(cur: Long, prev: Long): String? {
+    if (prev <= 0) return null
+    val pct = (cur - prev) * 100.0 / prev
+    val sign = if (pct >= 0) "+" else "\u2212"
+    return sign + String.format(Locale.US, "%.0f", kotlin.math.abs(pct)) + "%"
 }

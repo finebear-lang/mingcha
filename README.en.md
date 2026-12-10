@@ -15,9 +15,9 @@ A **read-only** Android app behaviour inspector. No root, no computer, no ADB. I
 
 | Screen | Contents |
 |---|---|
-| Home | Privacy score, installed app count, high-risk count, total foreground time and traffic today, the five riskiest apps, the most-requested permissions |
+| Home | Privacy score, installed app count, high-risk count, foreground time and traffic today, **a 7-day trend**, the five riskiest apps, the most-requested permissions |
 | Apps | Search, sort by risk / usage today / name; each row shows a risk level and a permission summary |
-| App detail | Risk bar, foreground time today, traffic today, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, shortcut to the system app-info page |
+| App detail | Risk bar, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, shortcut to the system app-info page |
 | Permissions | Grouped by permission: how many apps hold each one, tap to see the list |
 | About | The three rules, current status, JSON export via the system share sheet |
 
@@ -54,7 +54,7 @@ Only two are declared:
 | | |
 |---|---|
 | Network | No `INTERNET` in the manifest — not a promise, a missing capability. It cannot upload even if it wanted to |
-| Data | Everything is computed in memory and dropped; no database, nothing written to disk, no history |
+| Data | Local SQLite, daily aggregates, 90-day retention, one-tap wipe | Only "how long app X ran on day Y and how many bytes it moved" — no events, pages or content; the database lives in app-private storage and is never uploaded |
 | Export | Uses the system share sheet (`ACTION_SEND`); whether it leaves, and to whom, is the user's decision |
 | Exported components | Only the launcher is `exported="true"`; other apps cannot open detail or permission screens |
 | Permissions | Two, neither of them a runtime-sensitive one; no camera, microphone, contacts or location |
@@ -141,6 +141,7 @@ app/src/main/java/com/mingcha/app/
 - Kotlin 2.0.21 / Jetpack Compose (Material 3)
 - AGP 8.7.3 / Gradle 8.9 / JDK 17
 - R8 (release minification + resource shrinking)
+- SQLiteOpenHelper for history, no third-party database or chart library
 - minSdk 26 (Android 8.0) / targetSdk 35
 - Single module, no networking library, no ad SDK
 
@@ -155,6 +156,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 - Read-only: it will not revoke permissions, kill background apps or fake system state. When action is needed, the detail screen takes you to system settings.
 - Traffic figures come from `NetworkStatsManager`; some ROMs restrict the mobile query without a SIM, in which case it is skipped silently.
 - The risk score is a heuristic for ordering, not a verdict: it only answers "who should I look at first".
+- History comes from the system's daily aggregates: it is lost when you change device, clear data or reinstall, and there is no cloud sync. Some ROMs drop days; the UI does not pretend otherwise.
 - `QUERY_ALL_PACKAGES` is a sensitive permission for Google Play. This build is meant for sideloading, personal use or F-Droid, not for a Play listing.
 
 ## Verified / not verified
@@ -167,6 +169,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-10 | **1.1.0** | History: local SQLite records each app's daily foreground time and traffic for 90 days; 7-day trend on Home, 14-day trend on the detail screen; first launch backfills 14 days from the system; one-tap wipe in About |
 | 2026-12-10 | **1.0.1** | New release certificate (1.0.0 used a temporary key); signing credentials now come from `~/.gradle/gradle.properties`, with no default password in the code; CI labels debug-signed artifacts |
 | 2026-12-10 | **1.0.0** | First release: app list, permission and special-access inspection, privacy score, usage and traffic today, permission overview, JSON export |
 

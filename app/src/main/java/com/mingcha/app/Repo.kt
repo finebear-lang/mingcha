@@ -78,6 +78,17 @@ object Repo {
         "android.permission.INTERNET" to ("联网" to 2),
     )
 
+    /** 首次打开或跨天后回填的天数；系统通常能保留 7–14 天。 */
+    private const val BACKFILL_DAYS = 14
+
+    private var storeRef: HistoryStore? = null
+
+    private fun store(ctx: Context): HistoryStore =
+        storeRef ?: HistoryStore(ctx).also { storeRef = it }
+
+    private fun prefs(ctx: Context) =
+        ctx.getSharedPreferences("mingcha", Context.MODE_PRIVATE)
+
     fun startOfToday(): Long = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0)
@@ -205,6 +216,110 @@ object Repo {
 
     // ---------------- 主流程 ----------------
 
+    // ---------------- 历史 ----------------
+
+    /**
+     * 从系统回填最近 14 天（同一天只做一次完整回填，之后每次只刷新今天）。
+     * 系统统计保留多久由 ROM 决定，所以自己存一份，历史才不会随手丢掉。
+     */
+    private fun backfill(ctx: Context): List<DayPoint> {
+        val h = store(ctx)
+        val today = Days.key(System.currentTimeMillis())
+        val full = prefs(ctx).getString("last_backfill_day", null) != today
+        val keys = Days.lastN(if (full) BACKFILL_DAYS else 1)
+        val keySet = keys.toHashSet()
+        val now = System.currentTimeMillis()
+
+        // 流量一次查完整个区间，再按桶的起始时间归到天
+        val netByDay = HashMap<String, HashMap<Int, LongArray>>()
+        val nsm = ctx.getSystemService(Context.NETWORK_STATS_SERVICE) as? NetworkStatsManager
+        if (nsm != null) {
+            val rangeStart = Days.startOf(keys.first())
+            for (type in intArrayOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
+                var stats: NetworkStats? = null
+                try {
+                    stats = nsm.querySummary(type, null, rangeStart, now)
+                    val bucket = NetworkStats.Bucket()
+                    while (stats.hasNextBucket()) {
+                        stats.getNextBucket(bucket)
+                        val day = Days.key(bucket.startTimeStamp)
+                        if (day !in keySet) continue
+                        val m = netByDay.getOrPut(day) { HashMap() }
+                        val acc = m.getOrPut(bucket.uid) { LongArray(2) }
+                        acc[0] += bucket.rxBytes
+                        acc[1] += bucket.txBytes
+                    }
+                } catch (e: Exception) {
+                    // 部分机型不允许无卡查询移动流量，跳过即可
+                } finally {
+                    try {
+                        stats?.close()
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+        }
+
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+        val pm = ctx.packageManager
+        val pkgCache = HashMap<Int, List<String>>()
+
+        for (day in keys) {
+            val dayStart = Days.startOf(day)
+            val dayEnd = minOf(dayStart + 86_400_000L, now)
+            if (dayEnd <= dayStart) continue
+
+            val rows = HashMap<String, LongArray>()
+
+            if (usm != null) {
+                try {
+                    usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)?.forEach { st ->
+                        if (st.totalTimeInForeground > 0) {
+                            val arr = rows.getOrPut(st.packageName) { LongArray(3) }
+                            arr[0] += st.totalTimeInForeground
+                        }
+                    }
+                } catch (e: Exception) {
+                }
+            }
+
+            netByDay[day]?.forEach { (uid, bytes) ->
+                val pkgs = pkgCache.getOrPut(uid) {
+                    try {
+                        pm.getPackagesForUid(uid)?.toList() ?: emptyList()
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                }
+                if (pkgs.isEmpty()) return@forEach
+                // 一个 uid 可能对应多个包名：按包数均分，余数给第一个，避免总量对不上
+                val n = pkgs.size
+                val shareRx = bytes[0] / n
+                val shareTx = bytes[1] / n
+                pkgs.forEachIndexed { i, pkg ->
+                    val arr = rows.getOrPut(pkg) { LongArray(3) }
+                    arr[1] += if (i == 0) bytes[0] - shareRx * (n - 1) else shareRx
+                    arr[2] += if (i == 0) bytes[1] - shareTx * (n - 1) else shareTx
+                }
+            }
+
+            h.merge(day, rows)
+        }
+
+        h.prune(Days.shift(today, -(HistoryStore.RETENTION_DAYS - 1)))
+        prefs(ctx).edit().putString("last_backfill_day", today).apply()
+        return h.totals(Days.lastN(14))
+    }
+
+    /** 某个应用最近 14 天的曲线。 */
+    fun appSeries(ctx: Context, pkg: String): List<DayPoint> =
+        store(ctx).series(pkg, Days.lastN(14))
+
+    fun clearHistory(ctx: Context) {
+        store(ctx).clear()
+        prefs(ctx).edit().remove("last_backfill_day").apply()
+    }
+
     fun load(ctx: Context): Snapshot {
         val pm = ctx.packageManager
         val now = System.currentTimeMillis()
@@ -251,6 +366,7 @@ object Repo {
 
         val usage = if (hasUsage) usageToday(ctx, start, now) else emptyMap()
         val netByUid = if (hasUsage) netToday(ctx, start, now) else emptyMap()
+        val history = if (hasUsage) backfill(ctx) else store(ctx).totals(Days.lastN(14))
 
         val entries = ArrayList<AppEntry>(pkgs.size)
         for (pi in pkgs) {
@@ -344,6 +460,7 @@ object Repo {
             totalUsage = usage.values.sum(),
             totalNet = netByUid.values.sum(),
             score = score,
+            history = history,
             generatedAt = now,
         )
     }

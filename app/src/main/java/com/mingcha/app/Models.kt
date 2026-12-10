@@ -57,6 +57,7 @@ data class Snapshot(
     val totalUsage: Long,
     val totalNet: Long,
     val score: Int,
+    val history: List<DayPoint>,
     val generatedAt: Long,
 ) {
     val highRisk: Int get() = apps.count { it.risk >= 60 }

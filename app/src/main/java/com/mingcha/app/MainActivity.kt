@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -164,8 +165,11 @@ fun MingChaApp() {
                     if (app == null) {
                         LaunchedEffect(d.pkg) { dest = Dest.Apps }
                     } else {
+                        val series by produceState(initialValue = emptyList<DayPoint>(), app.pkg) {
+                            value = withContext(Dispatchers.IO) { Repo.appSeries(ctx, app.pkg) }
+                        }
                         Box(Modifier.navigationBarsPadding()) {
-                            DetailScreen(app = app, onBack = { dest = Dest.Apps })
+                            DetailScreen(app = app, history = series, onBack = { dest = Dest.Apps })
                         }
                     }
                 }

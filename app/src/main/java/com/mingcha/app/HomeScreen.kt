@@ -170,6 +170,10 @@ fun HomeScreen(
         }
 
         item {
+            HistoryTrendCard(history = snap.history, hasAccess = snap.hasUsageAccess)
+        }
+
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -280,4 +284,78 @@ fun AppRow(app: AppEntry, onClick: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         RiskPill(app.level)
     }
+}
+
+@Composable
+private fun HistoryTrendCard(history: List<DayPoint>, hasAccess: Boolean) {
+    val last7 = history.takeLast(7)
+    val prev7 = history.dropLast(7).takeLast(7)
+    val hasData = last7.any { it.usage > 0 } || prev7.any { it.usage > 0 }
+
+    CardBox {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("近 7 天", style = MaterialTheme.typography.titleMedium, color = MC.Text)
+                Spacer(Modifier.weight(1f))
+                if (!hasAccess) {
+                    Text("需要授权", style = MaterialTheme.typography.bodySmall, color = MC.Amber)
+                } else if (!hasData) {
+                    Text("暂无历史", style = MaterialTheme.typography.bodySmall, color = MC.Dim)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            TrendRow(
+                label = "屏幕时间",
+                value = formatDuration(last7.sumOf { it.usage }),
+                delta = deltaOf(last7.sumOf { it.usage }, prev7.sumOf { it.usage }),
+                values = last7.map { it.usage },
+                color = MC.Primary,
+            )
+            Spacer(Modifier.height(14.dp))
+            TrendRow(
+                label = "流量",
+                value = formatBytes(last7.sumOf { it.net }),
+                delta = deltaOf(last7.sumOf { it.net }, prev7.sumOf { it.net }),
+                values = last7.map { it.net },
+                color = MC.Mint,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrendRow(
+    label: String,
+    value: String,
+    delta: String?,
+    values: List<Long>,
+    color: androidx.compose.ui.graphics.Color,
+) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MC.Dim)
+            Spacer(Modifier.width(8.dp))
+            Text(value, style = MaterialTheme.typography.labelLarge, color = MC.Text)
+            Spacer(Modifier.weight(1f))
+            if (delta != null) {
+                val up = !delta.startsWith("\u2212")
+                Text(
+                    delta,
+                    fontSize = 11.sp,
+                    color = if (up) MC.Amber else MC.Mint,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        BarChart(values = values, barColor = color, height = 52.dp)
+    }
+}
+
+/** 和前 7 天比；没有基数时不显示，免得出现 ∞ 或 -100%。 */
+private fun deltaOf(cur: Long, prev: Long): String? {
+    if (prev <= 0) return null
+    val pct = (cur - prev) * 100.0 / prev
+    val sign = if (pct >= 0) "+" else "\u2212"
+    return sign + String.format(Locale.US, "%.0f", kotlin.math.abs(pct)) + "%"
 }

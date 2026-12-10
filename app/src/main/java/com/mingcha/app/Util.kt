@@ -20,6 +20,7 @@ fun formatBytes(bytes: Long): String {
     return when {
         kb < 1 -> "$bytes B"
         kb < 1024 -> String.format(Locale.US, "%.0f KB", kb)
+        kb / 1024.0 >= 1024 -> String.format(Locale.US, "%.1f GB", kb / 1024.0 / 1024.0)
         kb / 1024.0 >= 100 -> String.format(Locale.US, "%.0f MB", kb / 1024.0)
         else -> String.format(Locale.US, "%.1f MB", kb / 1024.0)
     }

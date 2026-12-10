@@ -16,11 +16,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +40,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun AboutScreen(snap: Snapshot?) {
     val ctx = LocalContext.current
+    var confirmClear by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -69,7 +76,7 @@ fun AboutScreen(snap: Snapshot?) {
         Spacer(Modifier.height(8.dp))
         Rule("01", "没有网络权限", "清单里不申请 INTERNET。不是「承诺不上传」，是系统不给这个能力。")
         Rule("02", "只读，不改动", "不伪造系统状态，不偷偷撤销权限。要动手，我们把你送到系统设置页。")
-        Rule("03", "数据不出手机", "全部统计在本地内存里算完就丢，导出由你自己决定发给谁。")
+        Rule("03", "数据不出手机", "统计存在本机数据库，保留 90 天；随时可以一键清空，导出由你自己决定发给谁。")
 
         Spacer(Modifier.height(18.dp))
         SectionHeader("当前状态")
@@ -90,6 +97,46 @@ fun AboutScreen(snap: Snapshot?) {
                     )
                 }
             }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SectionHeader("历史数据")
+        Spacer(Modifier.height(8.dp))
+        CardBox {
+            Column {
+                Row {
+                    Text("保留期", color = MC.Dim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text("90 天（超期自动修剪）", color = MC.Text, style = MaterialTheme.typography.bodyMedium)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "每天每应用只记两个数：前台时长、收发字节。不记事件、不记内容。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                )
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { confirmClear = true }) {
+                    Text("清除全部历史", color = MC.Rose)
+                }
+            }
+        }
+
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                containerColor = MC.Surface,
+                title = { Text("清除全部历史？", color = MC.Text) },
+                text = { Text("会删掉本机保存的所有每日统计，无法恢复。", color = MC.Dim) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        Repo.clearHistory(ctx)
+                        confirmClear = false
+                    }) { Text("清除", color = MC.Rose) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClear = false }) { Text("取消", color = MC.Dim) }
+                },
+            )
         }
 
         Spacer(Modifier.height(16.dp))

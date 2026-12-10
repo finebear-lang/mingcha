@@ -44,6 +44,25 @@ class ScreenshotTest {
         netToday = net,
     )
 
+
+    /** 14 天演示数据：前几天低、中间高、最后两天回落，看起来像真实使用。 */
+    private val demoHistory: List<DayPoint> = run {
+        val hours = listOf(1.4, 2.1, 1.9, 2.6, 3.4, 2.8, 4.1, 3.2, 2.4, 3.8, 4.6, 3.1, 2.2, 1.6)
+        val gb = listOf(0.4, 0.6, 0.5, 0.9, 1.2, 0.8, 1.4, 1.1, 0.7, 1.3, 1.6, 1.0, 0.6, 0.3)
+        val days = listOf(
+            "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02",
+            "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08",
+            "2026-12-09", "2026-12-10",
+        )
+        days.mapIndexed { i, d ->
+            DayPoint(
+                day = d,
+                usage = (hours[i] * 3600_000).toLong(),
+                net = (gb[i] * 1024 * 1024 * 1024).toLong(),
+            )
+        }
+    }
+
     private val demo: Snapshot = run {
         val apps = listOf(
             app(
@@ -114,6 +133,7 @@ class ScreenshotTest {
             totalUsage = 3L * 3600_000 + 12L * 60_000,
             totalNet = 980L * 1024 * 1024,
             score = 63,
+            history = demoHistory,
             generatedAt = 1_764_000_000_000L,
         )
     }
@@ -138,7 +158,7 @@ class ScreenshotTest {
 
     @Test
     fun detail() = shot {
-        DetailScreen(demo.apps.first()) {}
+        DetailScreen(demo.apps.first(), demoHistory) {}
     }
 
     @Test
