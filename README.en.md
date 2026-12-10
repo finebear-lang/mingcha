@@ -172,6 +172,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-10 | **1.1.3** | Fixed history accounting: durations were double-counted (a week could show 160 hours) and traffic backfill piled onto one day; existing rows are dropped and recomputed on upgrade |
 | 2026-12-10 | **1.1.2** | The About screen now reads the version from the system instead of a hardcoded string (1.0.0–1.1.1 wrongly showed 1.0.0) |
 | 2026-12-10 | **1.1.1** | Unauthorised state: metrics that need Usage access now read "Needs permission" with a shortcut to grant it instead of showing 0; app count and risk scores are unaffected |
 | 2026-12-10 | **1.1.0** | History: local SQLite records each app's daily foreground time and traffic for 90 days; 7-day trend on Home, 14-day trend on the detail screen; first launch backfills 14 days from the system; one-tap wipe in About; 明察 itself is excluded from the stats |

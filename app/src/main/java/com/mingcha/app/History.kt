@@ -50,7 +50,7 @@ object Days {
  * 用户也可以在「关于」里一键清空。
  */
 class HistoryStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, 1) {
+    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(

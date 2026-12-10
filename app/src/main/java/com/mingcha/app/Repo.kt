@@ -14,6 +14,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
+import android.util.Log
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
@@ -80,6 +81,9 @@ object Repo {
 
     /** 首次打开或跨天后回填的天数；系统通常能保留 7–14 天。 */
     private const val BACKFILL_DAYS = 14
+
+    /** 历史库结构版本；改动计算口径时 +1，老数据会被丢弃并重新回填。 */
+    private const val HISTORY_SCHEMA = 2
 
     private var storeRef: HistoryStore? = null
 
@@ -181,12 +185,22 @@ object Repo {
 
     private fun usageToday(ctx: Context, start: Long, end: Long): Map<String, Long> {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyMap()
+        val out = HashMap<String, Long>()
+        val todayKey = Days.key(start)
         return try {
-            usm.queryAndAggregateUsageStats(start, end)
-                .filterKeys { it != ctx.packageName }
-                .mapValues { it.value.totalTimeInForeground }
-                .filterValues { it > 0 }
+            // 用日桶统计，和历史回填保持同一口径。
+            // queryAndAggregateUsageStats 在部分 ROM 上会把窗口内的多个桶累加，导致今日时长虚高。
+            usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)?.forEach { st ->
+                if (st.packageName == ctx.packageName) return@forEach
+                // 只认“起始时间落在今天”的桶：窗口恰好从 0 点开始时，
+                // 系统会连前一天那个桶一起返回，累加会让今日时长翻倍。
+                if (Days.key(st.firstTimeStamp) != todayKey) return@forEach
+                if (st.totalTimeInForeground <= 0) return@forEach
+                out[st.packageName] = (out[st.packageName] ?: 0L) + st.totalTimeInForeground
+            }
+            out
         } catch (e: Exception) {
+            Log.w("MingChaHistory", "usageToday failed: ${e.javaClass.simpleName}: ${e.message}")
             emptyMap()
         }
     }
@@ -226,83 +240,87 @@ object Repo {
     private fun backfill(ctx: Context): List<DayPoint> {
         val h = store(ctx)
         val today = Days.key(System.currentTimeMillis())
-        val full = prefs(ctx).getString("last_backfill_day", null) != today
+        val schema = prefs(ctx).getInt("history_schema", 0)
+        val schemaChanged = schema < HISTORY_SCHEMA
+        if (schemaChanged) prefs(ctx).edit().putInt("history_schema", HISTORY_SCHEMA).apply()
+        val full = schemaChanged || prefs(ctx).getString("last_backfill_day", null) != today
         val keys = Days.lastN(if (full) BACKFILL_DAYS else 1)
         val keySet = keys.toHashSet()
         val now = System.currentTimeMillis()
+        Log.d("MingChaHistory", "backfill days=${keys.size} full=$full")
 
-        // 流量一次查完整个区间，再按桶的起始时间归到天
-        val netByDay = HashMap<String, HashMap<Int, LongArray>>()
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
         val nsm = ctx.getSystemService(Context.NETWORK_STATS_SERVICE) as? NetworkStatsManager
-        if (nsm != null) {
-            val rangeStart = Days.startOf(keys.first())
-            for (type in intArrayOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
-                var stats: NetworkStats? = null
-                try {
-                    stats = nsm.querySummary(type, null, rangeStart, now)
-                    val bucket = NetworkStats.Bucket()
-                    while (stats.hasNextBucket()) {
-                        stats.getNextBucket(bucket)
-                        val day = Days.key(bucket.startTimeStamp)
-                        if (day !in keySet) continue
-                        val m = netByDay.getOrPut(day) { HashMap() }
-                        val acc = m.getOrPut(bucket.uid) { LongArray(2) }
-                        acc[0] += bucket.rxBytes
-                        acc[1] += bucket.txBytes
-                    }
-                } catch (e: Exception) {
-                    // 部分机型不允许无卡查询移动流量，跳过即可
-                } finally {
-                    try {
-                        stats?.close()
-                    } catch (e: Exception) {
-                    }
+        val pm = ctx.packageManager
+
+        // 使用统计：一次查完整个区间，按每个桶自己的起始时间归日。
+        // 不能按天分别查——部分 ROM 会把窗口相交的整桶都返回，导致同一天被算两遍。
+        val usageByDay = HashMap<String, HashMap<String, Long>>()
+        if (usm != null) {
+            try {
+                val rangeStart = Days.startOf(keys.first())
+                usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, rangeStart, now)?.forEach { st ->
+                    if (st.packageName == ctx.packageName) return@forEach
+                    if (st.totalTimeInForeground <= 0) return@forEach
+                    val day = Days.key(st.firstTimeStamp)
+                    if (day !in keySet) return@forEach
+                    val m = usageByDay.getOrPut(day) { HashMap() }
+                    m[st.packageName] = (m[st.packageName] ?: 0L) + st.totalTimeInForeground
                 }
+            } catch (e: Exception) {
+                Log.w("MingChaHistory", "queryUsageStats failed: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
 
-        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-        val pm = ctx.packageManager
-        val pkgCache = HashMap<Int, List<String>>()
-
+        // 流量：按天单独查。querySummary 在部分系统上会把整个区间聚成一个桶，
+        // 按桶起始时间归日会全部堆到第一天，所以这里一天一次、直接归属当天。
         for (day in keys) {
             val dayStart = Days.startOf(day)
             val dayEnd = minOf(dayStart + 86_400_000L, now)
             if (dayEnd <= dayStart) continue
 
             val rows = HashMap<String, LongArray>()
-
-            if (usm != null) {
-                try {
-                    usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)?.forEach { st ->
-                        if (st.packageName == ctx.packageName) return@forEach
-                        if (st.totalTimeInForeground > 0) {
-                            val arr = rows.getOrPut(st.packageName) { LongArray(3) }
-                            arr[0] += st.totalTimeInForeground
-                        }
-                    }
-                } catch (e: Exception) {
-                }
+            usageByDay[day]?.forEach { (pkg, ms) ->
+                rows.getOrPut(pkg) { LongArray(3) }[0] = ms
             }
 
-            netByDay[day]?.forEach { (uid, bytes) ->
-                val pkgs = pkgCache.getOrPut(uid) {
+            if (nsm != null) {
+                for (type in intArrayOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
+                    var stats: NetworkStats? = null
                     try {
-                        pm.getPackagesForUid(uid)?.toList() ?: emptyList()
+                        stats = nsm.querySummary(type, null, dayStart, dayEnd)
+                        val bucket = NetworkStats.Bucket()
+                        val perUid = HashMap<Int, LongArray>()
+                        while (stats.hasNextBucket()) {
+                            stats.getNextBucket(bucket)
+                            val acc = perUid.getOrPut(bucket.uid) { LongArray(2) }
+                            acc[0] += bucket.rxBytes
+                            acc[1] += bucket.txBytes
+                        }
+                        perUid.forEach { (uid, bytes) ->
+                            val pkgs = try {
+                                pm.getPackagesForUid(uid)?.filter { it != ctx.packageName }.orEmpty()
+                            } catch (e: Exception) {
+                                emptyList()
+                            }
+                            if (pkgs.isEmpty()) return@forEach
+                            val n = pkgs.size
+                            val shareRx = bytes[0] / n
+                            val shareTx = bytes[1] / n
+                            pkgs.forEachIndexed { i, pkg ->
+                                val arr = rows.getOrPut(pkg) { LongArray(3) }
+                                arr[1] += if (i == 0) bytes[0] - shareRx * (n - 1) else shareRx
+                                arr[2] += if (i == 0) bytes[1] - shareTx * (n - 1) else shareTx
+                            }
+                        }
                     } catch (e: Exception) {
-                        emptyList()
+                        Log.w("MingChaHistory", "querySummary type=$type day=$day: ${e.javaClass.simpleName}: ${e.message}")
+                    } finally {
+                        try {
+                            stats?.close()
+                        } catch (e: Exception) {
+                        }
                     }
-                }
-                val visible = pkgs.filter { it != ctx.packageName }
-                if (visible.isEmpty()) return@forEach
-                // 一个 uid 可能对应多个包名：按包数均分，余数给第一个，避免总量对不上
-                val n = visible.size
-                val shareRx = bytes[0] / n
-                val shareTx = bytes[1] / n
-                visible.forEachIndexed { i, pkg ->
-                    val arr = rows.getOrPut(pkg) { LongArray(3) }
-                    arr[1] += if (i == 0) bytes[0] - shareRx * (n - 1) else shareRx
-                    arr[2] += if (i == 0) bytes[1] - shareTx * (n - 1) else shareTx
                 }
             }
 
