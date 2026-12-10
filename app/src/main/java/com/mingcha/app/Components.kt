@@ -1,0 +1,226 @@
+package com.mingcha.app
+
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
+import android.util.LruCache
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun ScoreRing(score: Int, modifier: Modifier = Modifier, size: Dp = 132.dp, stroke: Dp = 12.dp) {
+    val progress by animateFloatAsState(
+        targetValue = (score.coerceIn(0, 100)) / 100f,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "score",
+    )
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val s = stroke.toPx()
+            val inset = s / 2f
+            val arcSize = Size(this.size.width - s, this.size.height - s)
+            drawArc(
+                color = MC.Line,
+                startAngle = 135f,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = s, cap = StrokeCap.Round),
+            )
+            drawArc(
+                brush = Brush.sweepGradient(listOf(MC.Primary, MC.Mint), center = center),
+                startAngle = 135f,
+                sweepAngle = 270f * progress,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = s, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$score",
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Bold,
+                color = MC.Text,
+            )
+            Text("隐私分", fontSize = 11.sp, color = MC.Dim)
+        }
+    }
+}
+
+@Composable
+fun RiskPill(level: RiskLevel, modifier: Modifier = Modifier) {
+    val (bg, fg) = when (level) {
+        RiskLevel.HIGH -> MC.Rose.copy(alpha = 0.16f) to MC.Rose
+        RiskLevel.MID -> MC.Amber.copy(alpha = 0.16f) to MC.Amber
+        RiskLevel.LOW -> MC.Mint.copy(alpha = 0.14f) to MC.Mint
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = "风险·${level.label}",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+        )
+    }
+}
+
+private val iconCache = object : LruCache<String, ImageBitmap>(160) {}
+
+private val iconColors = listOf(
+    Color(0xFF3A2E6B), Color(0xFF1F4A44), Color(0xFF5A2E3E),
+    Color(0xFF2E3E5A), Color(0xFF4A3A1F), Color(0xFF33234A),
+)
+
+@Composable
+fun AppIcon(pkg: String, label: String? = null, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(initialValue = iconCache.get(pkg), pkg) {
+        val cached = iconCache.get(pkg)
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        val loaded = withContext(Dispatchers.IO) {
+            try {
+                val d: Drawable = ctx.packageManager.getApplicationIcon(pkg)
+                val px = 144
+                val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+                val c = android.graphics.Canvas(b)
+                d.setBounds(0, 0, px, px)
+                d.draw(c)
+                b.asImageBitmap()
+            } catch (e: Exception) {
+                null
+            }
+        }
+        if (loaded != null) iconCache.put(pkg, loaded)
+        value = loaded
+    }
+    val shape = RoundedCornerShape(size * 0.26f)
+    if (bmp != null) {
+        Image(
+            bitmap = bmp!!,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size).clip(shape),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(iconColors[((pkg.hashCode() % iconColors.size) + iconColors.size) % iconColors.size]),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = (label ?: pkg).take(1),
+                color = Color.White.copy(alpha = 0.85f),
+                fontWeight = FontWeight.Bold,
+                fontSize = (size.value * 0.36f).sp,
+            )
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MC.Text,
+        )
+        if (trailing != null) {
+            Text(text = trailing, style = MaterialTheme.typography.labelLarge, color = MC.Dim)
+        }
+    }
+}
+
+@Composable
+fun CardBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(MC.Surface)
+            .padding(16.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun StatTile(label: String, value: String, hint: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(MC.Surface)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(label, fontSize = 11.5.sp, color = MC.Dim)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            value,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = MC.Text,
+            maxLines = 2,
+            lineHeight = 22.sp,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(hint, fontSize = 11.sp, color = MC.Dim.copy(alpha = 0.75f))
+    }
+}

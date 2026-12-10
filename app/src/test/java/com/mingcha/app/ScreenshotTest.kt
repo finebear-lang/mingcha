@@ -1,0 +1,153 @@
+package com.mingcha.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import org.junit.Rule
+import org.junit.Test
+
+class ScreenshotTest {
+
+    @get:Rule
+    val paparazzi = Paparazzi(
+        deviceConfig = DeviceConfig.PIXEL_5.copy(softButtons = false),
+        theme = "android:Theme.Material.NoActionBar",
+    )
+
+    private fun app(
+        pkg: String,
+        name: String,
+        risk: Int,
+        used: Long,
+        net: Long,
+        system: Boolean = false,
+        perms: List<Pair<String, Int>> = emptyList(),
+        specials: List<Pair<String, Int>> = emptyList(),
+    ) = AppEntry(
+        pkg = pkg,
+        name = name,
+        uid = 10000 + pkg.hashCode().and(0xFFFF),
+        system = system,
+        versionName = "1.2.3",
+        targetSdk = 34,
+        firstInstall = 1_700_000_000_000L,
+        lastUpdate = 1_760_000_000_000L,
+        installer = if (system) null else "com.android.vending",
+        apkBytes = 48L * 1024 * 1024,
+        perms = perms.map { PermItem(it.first, it.first, it.second, it.second >= 10) },
+        specials = specials.map { SpecialItem(it.first, it.first, it.second) },
+        risk = risk,
+        usedToday = used,
+        netToday = net,
+    )
+
+    private val demo: Snapshot = run {
+        val apps = listOf(
+            app(
+                "com.ss.android.ugc.aweme", "抖音", 78, 72L * 60_000, 320L * 1024 * 1024,
+                perms = listOf("后台位置" to 26, "麦克风" to 12, "相机" to 10, "读取通讯录" to 10, "悬浮窗" to 12, "读取设备信息" to 6),
+                specials = listOf("通知使用权" to 15),
+            ),
+            app(
+                "com.xunmeng.pinduoduo", "拼多多", 66, 21L * 60_000, 96L * 1024 * 1024,
+                perms = listOf("后台位置" to 26, "精确位置" to 12, "读取通讯录" to 10, "悬浮窗" to 12, "读取设备信息" to 6),
+            ),
+            app(
+                "com.taobao.taobao", "淘宝", 60, 18L * 60_000, 140L * 1024 * 1024,
+                perms = listOf("精确位置" to 12, "相机" to 10, "读取通讯录" to 10, "悬浮窗" to 12, "读取设备信息" to 6),
+            ),
+            app(
+                "com.autonavi.minimap", "高德地图", 58, 9L * 60_000, 12L * 1024 * 1024,
+                perms = listOf("后台位置" to 26, "精确位置" to 12, "麦克风" to 12, "读取设备信息" to 6),
+                specials = listOf("电池优化白名单" to 6),
+            ),
+            app(
+                "com.eg.android.AlipayGphone", "支付宝", 55, 6L * 60_000, 8L * 1024 * 1024,
+                perms = listOf("精确位置" to 12, "相机" to 10, "读取通讯录" to 10, "读取文件" to 5, "读取设备信息" to 6),
+            ),
+            app(
+                "com.tencent.mm", "微信", 54, 41L * 60_000, 52L * 1024 * 1024,
+                perms = listOf("麦克风" to 12, "相机" to 10, "读取通讯录" to 10, "大致位置" to 6, "读取文件" to 5, "读取设备信息" to 6),
+            ),
+            app(
+                "com.sankuai.meituan", "美团", 52, 4L * 60_000, 20L * 1024 * 1024,
+                perms = listOf("精确位置" to 12, "读取通讯录" to 10, "相机" to 10, "读取文件" to 5, "读取设备信息" to 6),
+            ),
+            app(
+                "com.xingin.xhs", "小红书", 48, 15L * 60_000, 88L * 1024 * 1024,
+                perms = listOf("大致位置" to 6, "相机" to 10, "麦克风" to 12, "读取文件" to 5),
+            ),
+            app(
+                "tv.danmaku.bili", "哔哩哔哩", 40, 26L * 60_000, 210L * 1024 * 1024,
+                perms = listOf("相机" to 10, "麦克风" to 12, "读取文件" to 5),
+            ),
+            app(
+                "com.sohu.inputmethod.sogou", "搜狗输入法", 35, 0L, 2L * 1024 * 1024,
+                perms = listOf("读取通讯录" to 10, "麦克风" to 12, "读取文件" to 5),
+                specials = listOf("通知使用权" to 15),
+            ),
+            app(
+                "com.android.updater", "系统更新", 22, 0L, 0L, system = true,
+                perms = listOf("读取设备信息" to 6, "联网" to 2),
+            ),
+            app(
+                "com.miui.gallery", "相册", 12, 3L * 60_000, 0L, system = true,
+                perms = listOf("读取文件" to 5),
+            ),
+        ).sortedByDescending { it.risk }
+
+        val perms = apps.flatMap { a -> a.perms.map { p -> p to a.name } }
+            .groupBy { it.first.name }
+            .map { (name, list) ->
+                val item = list.first().first
+                PermUsage(name, name, item.weight, list.map { it.second }.distinct().sorted())
+            }
+            .sortedByDescending { it.apps.size * it.weight }
+
+        Snapshot(
+            apps = apps,
+            perms = perms,
+            hasUsageAccess = true,
+            totalUsage = 3L * 3600_000 + 12L * 60_000,
+            totalNet = 980L * 1024 * 1024,
+            score = 63,
+            generatedAt = 1_764_000_000_000L,
+        )
+    }
+
+    private fun shot(block: @androidx.compose.runtime.Composable () -> Unit) {
+        paparazzi.snapshot {
+            MingChaTheme {
+                Box(Modifier.fillMaxSize().background(MC.Bg)) { block() }
+            }
+        }
+    }
+
+    @Test
+    fun home() = shot {
+        HomeScreen(demo, false, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun apps() = shot {
+        AppsScreen(demo, false) {}
+    }
+
+    @Test
+    fun detail() = shot {
+        DetailScreen(demo.apps.first()) {}
+    }
+
+    @Test
+    fun perms() = shot {
+        PermsScreen(demo)
+    }
+
+    @Test
+    fun about() = shot {
+        AboutScreen(demo)
+    }
+}

@@ -1,0 +1,289 @@
+package com.mingcha.app
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun DetailScreen(app: AppEntry, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "返回", tint = MC.Text)
+            }
+            Text("应用详情", style = MaterialTheme.typography.titleMedium, color = MC.Text)
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(app.pkg, app.name, size = 64.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            app.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MC.Text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            app.pkg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MC.Dim,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (app.system) Tag("系统应用")
+                            Tag("v${app.versionName}")
+                            Tag("SDK ${app.targetSdk}")
+                        }
+                    }
+                }
+            }
+
+            item {
+                CardBox {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("风险评分", style = MaterialTheme.typography.labelLarge, color = MC.Dim)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "${app.risk} / 100",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MC.Text,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MC.Line),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((app.risk / 100f).coerceIn(0.02f, 1f))
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        when {
+                                            app.risk >= 60 -> MC.Rose
+                                            app.risk >= 30 -> MC.Amber
+                                            else -> MC.Mint
+                                        }
+                                    ),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RiskPill(app.level)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                riskNote(app.risk),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MC.Dim,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatTile(
+                        "今日前台",
+                        if (app.usedToday > 0) formatDuration(app.usedToday) else "未使用",
+                        "本机统计",
+                        Modifier.weight(1f),
+                    )
+                    StatTile(
+                        "今日流量",
+                        formatBytes(app.netToday),
+                        "Wi-Fi + 移动",
+                        Modifier.weight(1f),
+                    )
+                }
+            }
+
+            if (app.specials.isNotEmpty()) {
+                item {
+                    CardBox {
+                        Column {
+                            SectionHeader("特殊能力", trailing = "不在权限弹窗里")
+                            Spacer(Modifier.height(10.dp))
+                            app.specials.forEach { s ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(MC.Rose),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(s.label, style = MaterialTheme.typography.bodyLarge, color = MC.Text)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("权重 ${s.weight}", style = MaterialTheme.typography.bodySmall, color = MC.Dim)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                CardBox {
+                    Column {
+                        SectionHeader("申请的权限", trailing = "${app.perms.size} 项")
+                        Spacer(Modifier.height(8.dp))
+                        if (app.perms.isEmpty()) {
+                            Text("没有申请敏感权限", style = MaterialTheme.typography.bodySmall, color = MC.Dim)
+                        }
+                        app.perms.forEach { p ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(6.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            when {
+                                                p.weight >= 15 -> MC.Rose
+                                                p.weight >= 8 -> MC.Amber
+                                                else -> MC.Mint
+                                            }
+                                        ),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(p.label, style = MaterialTheme.typography.bodyLarge, color = MC.Text)
+                                Spacer(Modifier.weight(1f))
+                                if (p.dangerous) Text("危险", fontSize = 11.sp, color = MC.Rose.copy(alpha = 0.8f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                CardBox {
+                    Column {
+                        SectionHeader("安装信息")
+                        Spacer(Modifier.height(8.dp))
+                        InfoRow("安装来源", app.installer ?: "未知（侧载或系统预装）")
+                        InfoRow("首次安装", formatDate(app.firstInstall))
+                        InfoRow("最近更新", formatDate(app.lastUpdate))
+                        InfoRow("安装包", formatBytes(app.apkBytes))
+                        InfoRow("UID", "${app.uid}")
+                    }
+                }
+            }
+
+            item {
+                Button(
+                    onClick = {
+                        try {
+                            ctx.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", app.pkg, null),
+                                )
+                            )
+                        } catch (e: Exception) {
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MC.Primary,
+                        contentColor = Color(0xFF140C33),
+                    ),
+                ) {
+                    Text("打开系统应用信息（可撤销权限）", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+private fun riskNote(risk: Int): String = when {
+    risk >= 60 -> "权限组合偏重，建议逐个关掉不用的"
+    risk >= 30 -> "有敏感权限，但还算克制"
+    else -> "要的东西不多"
+}
+
+@Composable
+private fun Tag(text: String) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(MC.Surface2)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(text, fontSize = 10.5.sp, color = MC.Dim)
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MC.Dim, modifier = Modifier.width(84.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MC.Text,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

@@ -1,0 +1,387 @@
+package com.mingcha.app
+
+import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
+import android.net.ConnectivityManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.Process
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.Calendar
+import kotlin.math.roundToInt
+
+/**
+ * 只读的数据层：把"系统里本来就有、但没人替你翻译"的事实收集起来。
+ * 不申请 INTERNET 权限，因此这里的任何数据都不可能离开设备。
+ */
+object Repo {
+
+    // 权限名 -> 中文名 / 风险权重
+    private val PERM_META: Map<String, Pair<String, Int>> = mapOf(
+        "android.permission.ACCESS_BACKGROUND_LOCATION" to ("后台位置" to 26),
+        "android.permission.ACCESS_FINE_LOCATION" to ("精确位置" to 12),
+        "android.permission.ACCESS_COARSE_LOCATION" to ("大致位置" to 6),
+        "android.permission.CAMERA" to ("相机" to 10),
+        "android.permission.RECORD_AUDIO" to ("麦克风" to 12),
+        "android.permission.READ_CONTACTS" to ("读取通讯录" to 10),
+        "android.permission.WRITE_CONTACTS" to ("修改通讯录" to 6),
+        "android.permission.READ_SMS" to ("读取短信" to 18),
+        "android.permission.RECEIVE_SMS" to ("接收短信" to 15),
+        "android.permission.SEND_SMS" to ("发送短信" to 14),
+        "android.permission.READ_CALL_LOG" to ("读取通话记录" to 14),
+        "android.permission.WRITE_CALL_LOG" to ("修改通话记录" to 10),
+        "android.permission.READ_PHONE_STATE" to ("读取设备信息" to 6),
+        "android.permission.READ_PHONE_NUMBERS" to ("读取手机号" to 8),
+        "android.permission.BODY_SENSORS" to ("身体传感器" to 10),
+        "android.permission.ACTIVITY_RECOGNITION" to ("运动识别" to 6),
+        "android.permission.READ_EXTERNAL_STORAGE" to ("读取文件" to 5),
+        "android.permission.WRITE_EXTERNAL_STORAGE" to ("写入文件" to 4),
+        "android.permission.MANAGE_EXTERNAL_STORAGE" to ("所有文件访问" to 20),
+        "android.permission.READ_CALENDAR" to ("读取日历" to 6),
+        "android.permission.WRITE_CALENDAR" to ("修改日历" to 4),
+        "android.permission.ACCESS_MEDIA_LOCATION" to ("照片位置信息" to 6),
+        "android.permission.READ_MEDIA_IMAGES" to ("读取图片" to 6),
+        "android.permission.READ_MEDIA_VIDEO" to ("读取视频" to 6),
+        "android.permission.READ_MEDIA_AUDIO" to ("读取音频" to 6),
+        "android.permission.POST_NOTIFICATIONS" to ("发送通知" to 2),
+        "android.permission.SYSTEM_ALERT_WINDOW" to ("悬浮窗" to 12),
+        "android.permission.REQUEST_INSTALL_PACKAGES" to ("安装其他应用" to 9),
+        "android.permission.REQUEST_DELETE_PACKAGES" to ("卸载其他应用" to 3),
+        "android.permission.QUERY_ALL_PACKAGES" to ("查看全部应用" to 4),
+        "android.permission.NEARBY_WIFI_DEVICES" to ("附近 Wi-Fi" to 8),
+        "android.permission.BLUETOOTH_SCAN" to ("扫描蓝牙" to 5),
+        "android.permission.BLUETOOTH_CONNECT" to ("连接蓝牙" to 5),
+        "android.permission.BLUETOOTH" to ("蓝牙" to 4),
+        "android.permission.BLUETOOTH_ADMIN" to ("管理蓝牙" to 4),
+        "android.permission.GET_ACCOUNTS" to ("读取账户" to 6),
+        "android.permission.USE_BIOMETRIC" to ("生物识别" to 4),
+        "android.permission.BIND_ACCESSIBILITY_SERVICE" to ("无障碍服务" to 25),
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" to ("通知使用权" to 15),
+        "android.permission.BIND_DEVICE_ADMIN" to ("设备管理员" to 25),
+        "android.permission.PACKAGE_USAGE_STATS" to ("使用情况访问" to 10),
+        "android.permission.WRITE_SETTINGS" to ("修改系统设置" to 10),
+        "android.permission.CHANGE_WIFI_STATE" to ("开关 Wi-Fi" to 2),
+        "android.permission.FOREGROUND_SERVICE" to ("常驻前台" to 3),
+        "android.permission.ACCESS_NETWORK_STATE" to ("查看网络状态" to 1),
+        "android.permission.INTERNET" to ("联网" to 2),
+    )
+
+    fun startOfToday(): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    // ---------------- 权限 ----------------
+
+    fun hasUsageAccess(ctx: Context): Boolean {
+        val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        return appOpMode(ops, AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName) ==
+            AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun appOpMode(ops: AppOpsManager, op: String, uid: Int, pkg: String): Int = try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ops.unsafeCheckOpNoThrow(op, uid, pkg)
+        } else {
+            legacyOpMode(ops, op, uid, pkg)
+        }
+    } catch (e: Exception) {
+        AppOpsManager.MODE_DEFAULT
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyOpMode(ops: AppOpsManager, op: String, uid: Int, pkg: String): Int =
+        ops.checkOpNoThrow(op, uid, pkg)
+
+    private fun permItem(pm: PackageManager, name: String): PermItem? {
+        PERM_META[name]?.let { (label, weight) ->
+            return PermItem(name, label, weight, weight >= 10)
+        }
+        val info: PermissionInfo = try {
+            pm.getPermissionInfo(name, 0)
+        } catch (e: Exception) {
+            return null
+        }
+        val base = info.protectionLevel and 0x0F
+        if (base != PermissionInfo.PROTECTION_DANGEROUS) return null
+        val label = try {
+            info.loadLabel(pm).toString()
+        } catch (e: Exception) {
+            name.substringAfterLast('.')
+        }
+        return PermItem(name, label, 6, true)
+    }
+
+    // ---------------- 特殊能力 ----------------
+
+    private fun accessibilityPackages(ctx: Context): Set<String> {
+        val raw = try {
+            Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        } catch (e: Exception) {
+            null
+        } ?: return emptySet()
+        return raw.split(':')
+            .map { it.substringBefore('/') }
+            .filter { it.isNotBlank() }
+            .toSet()
+    }
+
+    private fun buildSpecials(
+        ctx: Context,
+        pkg: String,
+        uid: Int,
+        listeners: Set<String>,
+        a11y: Set<String>,
+        admins: Set<String>,
+        overlay: Set<String>,
+        power: PowerManager,
+    ): List<SpecialItem> = buildList {
+        if (pkg in a11y) add(SpecialItem("a11y", "无障碍服务", 25))
+        if (pkg in admins) add(SpecialItem("admin", "设备管理员", 25))
+        if (pkg in listeners) add(SpecialItem("listener", "通知使用权", 15))
+        if (pkg in overlay) add(SpecialItem("overlay", "悬浮窗", 12))
+        val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+        if (ops != null && appOpMode(ops, "android:get_usage_stats", uid, pkg) == AppOpsManager.MODE_ALLOWED) {
+            add(SpecialItem("usage", "使用情况访问", 10))
+        }
+        val ignoring = try {
+            power.isIgnoringBatteryOptimizations(pkg)
+        } catch (e: Exception) {
+            false
+        }
+        if (ignoring) add(SpecialItem("battery", "电池优化白名单", 6))
+    }
+
+    // ---------------- 使用与流量 ----------------
+
+    private fun usageToday(ctx: Context, start: Long, end: Long): Map<String, Long> {
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyMap()
+        return try {
+            usm.queryAndAggregateUsageStats(start, end)
+                .mapValues { it.value.totalTimeInForeground }
+                .filterValues { it > 0 }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun netToday(ctx: Context, start: Long, end: Long): Map<Int, Long> {
+        val nsm = ctx.getSystemService(Context.NETWORK_STATS_SERVICE) as? NetworkStatsManager ?: return emptyMap()
+        val out = HashMap<Int, Long>()
+        for (type in intArrayOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
+            var stats: NetworkStats? = null
+            try {
+                stats = nsm.querySummary(type, null, start, end)
+                val bucket = NetworkStats.Bucket()
+                while (stats.hasNextBucket()) {
+                    stats.getNextBucket(bucket)
+                    out[bucket.uid] = (out[bucket.uid] ?: 0L) + bucket.rxBytes + bucket.txBytes
+                }
+            } catch (e: Exception) {
+                // 部分机型不允许无卡查询移动流量，忽略即可
+            } finally {
+                try {
+                    stats?.close()
+                } catch (e: Exception) {
+                }
+            }
+        }
+        return out
+    }
+
+    // ---------------- 主流程 ----------------
+
+    fun load(ctx: Context): Snapshot {
+        val pm = ctx.packageManager
+        val now = System.currentTimeMillis()
+        val start = startOfToday()
+        val hasUsage = hasUsageAccess(ctx)
+
+        val pkgs: List<PackageInfo> = if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+            } catch (e: Exception) {
+                emptyList()
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val legacy = try {
+                pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            legacy
+        }
+
+        val listeners: Set<String> = try {
+            NotificationManagerCompat.getEnabledListenerPackages(ctx)
+        } catch (e: Exception) {
+            emptySet()
+        }
+        val a11y = accessibilityPackages(ctx)
+        val admins: Set<String> = try {
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            dpm.activeAdmins?.map { it.packageName }?.toSet() ?: emptySet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        val overlay: Set<String> = try {
+            @Suppress("DEPRECATION")
+            pm.getPackagesHoldingPermissions(arrayOf("android.permission.SYSTEM_ALERT_WINDOW"), 0)
+                .map { it.packageName }
+                .toSet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        val power = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+
+        val usage = if (hasUsage) usageToday(ctx, start, now) else emptyMap()
+        val netByUid = if (hasUsage) netToday(ctx, start, now) else emptyMap()
+
+        val entries = ArrayList<AppEntry>(pkgs.size)
+        for (pi in pkgs) {
+            val ai = pi.applicationInfo ?: continue
+            val pkg = pi.packageName
+            if (pkg == ctx.packageName) continue
+
+            val system = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val label = try {
+                ai.loadLabel(pm).toString()
+            } catch (e: Exception) {
+                pkg
+            }
+
+            val perms = buildList {
+                pi.requestedPermissions?.forEach { name ->
+                    permItem(pm, name)?.let { add(it) }
+                }
+            }
+                .distinctBy { it.name }
+                .sortedWith(compareByDescending<PermItem> { it.weight }.thenBy { it.label })
+
+            val specials = buildSpecials(ctx, pkg, ai.uid, listeners, a11y, admins, overlay, power)
+
+            var risk = perms.sumOf { it.weight } + specials.sumOf { it.weight }
+            if (system) risk = (risk * 0.85).roundToInt()
+            risk = risk.coerceIn(0, 100)
+
+            val size = try {
+                File(ai.sourceDir).length()
+            } catch (e: Exception) {
+                0L
+            }
+
+            entries.add(
+                AppEntry(
+                    pkg = pkg,
+                    name = label,
+                    uid = ai.uid,
+                    system = system,
+                    versionName = pi.versionName ?: "—",
+                    targetSdk = ai.targetSdkVersion,
+                    firstInstall = pi.firstInstallTime,
+                    lastUpdate = pi.lastUpdateTime,
+                    installer = installerOf(pm, pkg),
+                    apkBytes = size,
+                    perms = perms,
+                    specials = specials,
+                    risk = risk,
+                    usedToday = usage[pkg] ?: 0L,
+                    netToday = netByUid[ai.uid] ?: 0L,
+                )
+            )
+        }
+
+        entries.sortWith(
+            compareByDescending<AppEntry> { it.risk }
+                .thenByDescending { it.usedToday }
+                .thenBy { it.name }
+        )
+
+        val permIndex = entries
+            .flatMap { app -> app.perms.map { p -> p to app.name } }
+            .groupBy { it.first.name }
+            .map { (_, list) ->
+                val item = list.first().first
+                PermUsage(
+                    name = item.name,
+                    label = item.label,
+                    weight = item.weight,
+                    apps = list.map { it.second }.distinct().sorted(),
+                )
+            }
+            .sortedWith(
+                compareByDescending<PermUsage> { it.apps.size * it.weight }
+                    .thenByDescending { it.apps.size }
+            )
+
+        val score = if (entries.isEmpty()) {
+            100
+        } else {
+            (100 - entries.sumOf { it.risk }.toDouble() / entries.size * 1.1)
+                .roundToInt()
+                .coerceIn(15, 97)
+        }
+
+        return Snapshot(
+            apps = entries,
+            perms = permIndex,
+            hasUsageAccess = hasUsage,
+            totalUsage = usage.values.sum(),
+            totalNet = netByUid.values.sum(),
+            score = score,
+            generatedAt = now,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installerOf(pm: PackageManager, pkg: String): String? = try {
+        if (Build.VERSION.SDK_INT >= 30) {
+            pm.getInstallSourceInfo(pkg).installingPackageName
+        } else {
+            pm.getInstallerPackageName(pkg)
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    // ---------------- 导出 ----------------
+
+    fun exportJson(snap: Snapshot): String {
+        val root = JSONObject()
+        root.put("app", "明察 MingCha")
+        root.put("generatedAt", snap.generatedAt)
+        root.put("score", snap.score)
+        val arr = JSONArray()
+        for (a in snap.apps) {
+            arr.put(
+                JSONObject().apply {
+                    put("package", a.pkg)
+                    put("name", a.name)
+                    put("risk", a.risk)
+                    put("system", a.system)
+                    put("usedTodayMs", a.usedToday)
+                    put("netTodayBytes", a.netToday)
+                    put("permissions", JSONArray(a.perms.map { it.label }))
+                    put("specials", JSONArray(a.specials.map { it.label }))
+                }
+            )
+        }
+        root.put("apps", arr)
+        return root.toString(2)
+    }
+}

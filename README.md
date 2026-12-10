@@ -1,0 +1,109 @@
+# 明察 MingCha
+
+一个**只读**的 Android 应用行为观察工具。不用 Root、不用电脑、不用 ADB，把系统里本来就有、但没人替你翻译的事实摊开：每个应用要走了哪些权限、挂着哪些"特殊能力"、今天被用了多久、耗了多少流量。
+
+> 设计前提：不申请 `INTERNET` 权限。数据出不去，不是靠自觉，是靠系统不给这个能力。
+
+## 功能
+
+| 页面 | 内容 |
+|---|---|
+| 首页 | 隐私体检分、安装应用数、高风险数、今日全机前台时长与流量、风险最高的 5 个应用、被要得最多的权限 |
+| 应用 | 搜索 + 按风险 / 今日使用 / 名称排序；每个应用显示风险等级与权限概要 |
+| 应用详情 | 风险评分条、今日前台时长、今日流量、APK 体积、特殊能力（无障碍 / 通知使用权 / 设备管理员 / 悬浮窗 / 使用情况访问 / 电池白名单）、权限清单、安装来源与时间、跳转系统应用信息页 |
+| 权限 | 按权限维度聚合：同一条权限被多少应用要走了，点开看名单 |
+| 关于 | 三条硬规矩、状态、导出 JSON（走系统分享，由用户决定发给谁） |
+
+## 风险模型
+
+每个应用的风险分 = Σ 已申请敏感权限权重 + Σ 特殊能力权重（系统应用 ×0.85），封顶 100。
+
+- 权限权重示例：后台位置 26、读取短信 18、读通话记录 14、麦克风 12、精确位置 12、相机 10、读取通讯录 10、悬浮窗 12……
+- 特殊能力：无障碍 25、设备管理员 25、通知使用权 15、悬浮窗 12、使用情况访问 10、电池白名单 6
+- 分级：≥60 高、30–59 中、<30 低
+
+隐私体检分 = `100 - 平均风险 × 1.1`，钳制在 15–97。
+
+## 权限
+
+只申请两个：
+
+- `QUERY_ALL_PACKAGES`：Android 11+ 列出全部已安装应用所必需
+- `PACKAGE_USAGE_STATS`：特殊权限，需用户在系统设置里手动开启；开之前应用照常可用，只是"今日使用 / 流量"显示未授权
+
+**没有** `INTERNET`，也没有存储、通讯录、定位等任何运行时权限。
+
+## 构建
+
+需要 JDK 17 和 Android SDK（compileSdk 35 / build-tools 35.0.0），然后在仓库根目录：
+
+```bash
+# 1. 指向你的 SDK（或直接用 Android Studio 打开，会自动生成 local.properties）
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties
+
+# 2. 编译
+./gradlew assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
+```
+
+- Kotlin 2.0.21 / AGP 8.7.3 / Gradle 8.9（wrapper 已带）/ JDK 17
+- minSdk 26（Android 8.0），targetSdk 35
+- 单模块，无第三方 SDK、无广告、无统计
+
+### 签名
+
+仓库**不包含**签名文件。没有 `keystore/mingcha.jks` 时，release 自动退回 debug 签名——能装、能跑，但不能用于应用商店更新。
+
+自己出正式包：
+
+```bash
+keytool -genkeypair -keystore keystore/mingcha.jks -alias mingcha \
+        -keyalg RSA -keysize 2048 -validity 10000
+KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gradlew assembleRelease
+```
+
+### 截图回归
+
+页面截图由 Paparazzi 用 layoutlib 真实渲染，不是手绘稿：
+
+```bash
+./gradlew recordPaparazziDebug      # 重新生成 app/src/test/snapshots/images/
+./gradlew verifyPaparazziDebug      # 与基准图比对，UI 改动会被卡住
+```
+
+### CI
+
+`ci/build-workflow.yml` 是一份现成的 GitHub Actions 配置：每次 push 构建 release APK，并做一件守门的事——
+**只要 APK 的清单里出现 `INTERNET`，直接让构建失败**。README 里的承诺由 CI 兜底，而不是靠自觉。
+
+启用方式（二选一）：
+
+- 在网页上打开仓库 → Add file → Create new file，路径填 `.github/workflows/build.yml`，把 `ci/build-workflow.yml` 的内容粘进去，提交即可。
+- 或者用带 `workflow` scope 的 token 推送，然后 `git mv ci/build-workflow.yml .github/workflows/build.yml`。
+
+## 边界（说清楚，免得误会）
+
+- 只读：不会替你撤销权限、不会强杀后台、不会伪造系统状态。要动手，详情页会把你送到系统设置。
+- 流量数据来自 `NetworkStatsManager`，部分机型对无卡查询移动流量有限制，会静默跳过。
+- 风险分是启发式排序，不是判决书：它只回答"先看谁"。
+
+## 截图
+
+真实 Compose 渲染（Paparazzi + layoutlib，非手绘稿），示例数据为演示用：
+
+| | |
+|---|---|
+| ![首页](dist/screenshots/01-首页.png) | ![应用清单](dist/screenshots/02-应用清单.png) |
+| ![应用详情](dist/screenshots/03-应用详情.png) | ![权限总览](dist/screenshots/04-权限总览.png) |
+
+## 产物
+
+- `dist/明察-1.0.0.apk`：R8 混淆 + 资源压缩 + 已签名，约 1.0 MB
+- `dist/mingcha-source-1.0.0.zip`：完整源码（含 Paparazzi 截图测试）
+- `dist/screenshots/`：五张页面渲染图
+
+## 已验证 / 未验证
+
+已验证：Gradle 构建通过（debug + release）、R8 混淆通过、APK 签名有效、清单里只有两条权限且没有 INTERNET、启动图标资源可解析、五个页面能由真实 Compose 代码渲染出图。
+
+未验证：没有真机或模拟器（构建环境无 KVM），所以**没有实机安装运行过**。首次装到手机上如果有问题，最可能出在个别 ROM 对 `PACKAGE_USAGE_STATS` / `NetworkStatsManager` 的返回差异上。

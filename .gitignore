@@ -1,0 +1,23 @@
+# Gradle / Android
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+local.properties
+
+# 签名文件：永远不要提交
+keystore/
+*.jks
+*.keystore
+
+# 产物：APK 走 Release 附件，不塞进仓库
+dist/*.apk
+dist/*.zip
+dist/SHA256.txt
+
+# 系统
+.DS_Store
+Thumbs.db
