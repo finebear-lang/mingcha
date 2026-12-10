@@ -114,10 +114,13 @@ MINGCHA_KEY_PASSWORD=你的口令
 ## 使用
 
 ```bash
-adb install dist/明察-1.0.1.apk
+# 自己构建的包
+adb install app/build/outputs/apk/release/app-release.apk
 ```
 
-或者拷到手机上用文件管理器打开。首次进入后点首页那条黄色提示，去系统设置里打开「使用情况访问」，今天的使用时长和流量才会出现。
+也可以从 [Releases](https://github.com/finebear-lang/mingcha/releases/latest) 直接下载已签名的安装包（文件名形如 `MingCha-<版本>.apk`），再拷到手机上用文件管理器打开。
+
+首次进入后点首页那条黄色提示，去系统设置里打开「使用情况访问」——今天的时长、流量和趋势才会出现。应用清单和风险评分不需要这个授权。
 
 ## 项目结构
 

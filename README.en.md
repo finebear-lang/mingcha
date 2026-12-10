@@ -114,10 +114,13 @@ Screenshots come from Paparazzi rendering the real Compose tree through layoutli
 ## Usage
 
 ```bash
-adb install dist/明察-1.0.1.apk
+# the build output
+adb install app/build/outputs/apk/release/app-release.apk
 ```
 
-Or copy it to the phone and open it with a file manager. On first launch, tap the amber banner on the home screen and grant **Usage access** in system settings — that is what makes today's screen time and traffic appear.
+Or grab the signed APK from [Releases](https://github.com/finebear-lang/mingcha/releases/latest) (named `MingCha-<version>.apk`) and open it with a file manager on the phone.
+
+On first launch, tap the amber banner on the home screen and grant **Usage access** in system settings — that is what makes today's screen time, traffic and trends appear. The app list and risk scores do not need it.
 
 ## Project layout
 

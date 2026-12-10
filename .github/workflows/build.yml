@@ -47,6 +47,15 @@ jobs:
 
       # 本机/CI 没有发布密钥时，release 会退回 debug 签名。把这种产物改名，
       # 避免有人从 Actions 下载后误当正式包分发。
+      - name: 文档守门：不要在说明里写死安装包版本
+        run: |
+          if grep -nE '[0-9]+\.[0-9]+\.[0-9]+\.apk' README.md README.en.md; then
+            echo "::error::README 里写死了带版本号的 APK 文件名，下次发版就会过期"
+            echo "请改成 app/build/outputs/apk/release/app-release.apk 或 MingCha-<版本>.apk"
+            exit 1
+          fi
+          echo "OK: 说明里没有写死版本号"
+
       - name: Check release signature
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
