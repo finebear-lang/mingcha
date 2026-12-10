@@ -5,7 +5,9 @@
 
 一个**只读**的 Android 应用行为观察工具。不用 Root、不用电脑、不用 ADB，把系统里本来就有、但没人替你翻译的事实摊开：每个应用要走了哪些权限、挂着哪些"特殊能力"、今天被用了多久、耗了多少流量。
 
-> 设计前提：不申请 `INTERNET` 权限。数据出不去，不是靠自觉，是靠系统不给这个能力。
+> **设计前提：不申请 `INTERNET` 权限。** 数据出不去，不是靠自觉，是靠系统不给这个能力。
+
+**下载**：[最新版本](https://github.com/finebear-lang/mingcha/releases/latest) · 需要 Android 8.0 及以上
 
 ## 功能
 
@@ -27,6 +29,15 @@
 
 隐私体检分 = `100 - 平均风险 × 1.1`，钳制在 15–97。
 
+## 截图
+
+真实 Compose 渲染（Paparazzi + layoutlib，非手绘稿），示例数据为演示用：
+
+| | |
+|---|---|
+| ![首页](dist/screenshots/01-首页.png) | ![应用清单](dist/screenshots/02-应用清单.png) |
+| ![应用详情](dist/screenshots/03-应用详情.png) | ![权限总览](dist/screenshots/04-权限总览.png) |
+
 ## 权限
 
 只申请两个：
@@ -35,6 +46,16 @@
 - `PACKAGE_USAGE_STATS`：特殊权限，需用户在系统设置里手动开启；开之前应用照常可用，只是"今日使用 / 流量"显示未授权
 
 **没有** `INTERNET`，也没有存储、通讯录、定位等任何运行时权限。
+
+## 隐私与安全
+
+| 项目 | 做法 | 为什么 |
+|---|---|---|
+| 网络 | 清单里不申请 `INTERNET` | 不是"承诺不上传"，是系统层面没有这个能力，想传也传不出去 |
+| 数据 | 全部统计在本地内存里算完即弃 | 不建数据库、不落盘、不留历史 |
+| 导出 | 走系统分享（`ACTION_SEND`） | 发不发、发给谁，由用户点那一下决定 |
+| 组件暴露 | 只有启动页 `exported="true"` | 外部应用无法直接拉起详情页或权限页 |
+| 权限 | 只有两条，且都不是运行时敏感权限 | 不碰相机、麦克风、通讯录、位置 |
 
 ## 构建
 
@@ -51,7 +72,9 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 - Kotlin 2.0.21 / AGP 8.7.3 / Gradle 8.9（wrapper 已带）/ JDK 17
 - minSdk 26（Android 8.0），targetSdk 35
-- 单模块，无第三方 SDK、无广告、无统计
+- release 启用 R8 混淆 + 资源压缩，单模块，无第三方 SDK、无广告、无统计
+
+`dist/` 里也放了一份构建好的产物：`明察-1.0.0.apk`（约 1.0 MB，已签名）、源码 zip、五张截图。
 
 ### 签名
 
@@ -79,6 +102,39 @@ KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gra
 `.github/workflows/build.yml` 在每次 push / PR 时构建 release APK，并做一件守门的事：
 **只要 APK 的清单里出现 `INTERNET`，直接让构建失败**。README 里的承诺由 CI 兜底，而不是靠自觉。
 
+## 使用
+
+```bash
+adb install dist/明察-1.0.0.apk
+```
+
+或者拷到手机上用文件管理器打开。首次进入后点首页那条黄色提示，去系统设置里打开「使用情况访问」，今天的使用时长和流量才会出现。
+
+## 项目结构
+
+```
+app/src/main/java/com/mingcha/app/
+├── MainActivity.kt   应用骨架与导航
+├── Repo.kt           只读数据层：权限、特殊能力、用量、流量
+├── Models.kt         AppEntry / Snapshot 等数据模型
+├── HomeScreen.kt     首页
+├── AppsScreen.kt     应用清单
+├── DetailScreen.kt   应用详情
+├── PermsScreen.kt    权限总览
+├── AboutScreen.kt    关于
+├── Components.kt     评分环、风险标签、图标加载
+├── Theme.kt          配色与字体
+└── Util.kt           格式化
+```
+
+## 技术栈
+
+- Kotlin 2.0.21 / Jetpack Compose（Material 3）
+- AGP 8.7.3 / Gradle 8.9 / JDK 17
+- R8（release 混淆 + 资源压缩）
+- minSdk 26（Android 8.0）/ targetSdk 35
+- 单模块，无网络库、无广告 SDK
+
 ## 许可证
 
 [Apache License 2.0](LICENSE)，可商用、可修改、可再分发，需保留版权与许可声明。
@@ -90,24 +146,20 @@ KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gra
 - 只读：不会替你撤销权限、不会强杀后台、不会伪造系统状态。要动手，详情页会把你送到系统设置。
 - 流量数据来自 `NetworkStatsManager`，部分机型对无卡查询移动流量有限制，会静默跳过。
 - 风险分是启发式排序，不是判决书：它只回答"先看谁"。
-
-## 截图
-
-真实 Compose 渲染（Paparazzi + layoutlib，非手绘稿），示例数据为演示用：
-
-| | |
-|---|---|
-| ![首页](dist/screenshots/01-首页.png) | ![应用清单](dist/screenshots/02-应用清单.png) |
-| ![应用详情](dist/screenshots/03-应用详情.png) | ![权限总览](dist/screenshots/04-权限总览.png) |
-
-## 产物
-
-- `dist/明察-1.0.0.apk`：R8 混淆 + 资源压缩 + 已签名，约 1.0 MB
-- `dist/mingcha-source-1.0.0.zip`：完整源码（含 Paparazzi 截图测试）
-- `dist/screenshots/`：五张页面渲染图
+- `QUERY_ALL_PACKAGES` 是 Google Play 的敏感权限，这个包适合侧载 / 自用 / 上 F-Droid，不适合直接上架。
 
 ## 已验证 / 未验证
 
-已验证：Gradle 构建通过（debug + release）、R8 混淆通过、APK 签名有效、清单里只有两条权限且没有 INTERNET、启动图标资源可解析、五个页面能由真实 Compose 代码渲染出图。
+**已验证**：Gradle 构建通过（debug + release）、R8 混淆通过、APK 签名有效、清单里只有两条权限且没有 `INTERNET`、启动图标资源可解析、五个页面能由真实 Compose 代码渲染出图、CI 绿。
 
-未验证：没有真机或模拟器（构建环境无 KVM），所以**没有实机安装运行过**。首次装到手机上如果有问题，最可能出在个别 ROM 对 `PACKAGE_USAGE_STATS` / `NetworkStatsManager` 的返回差异上。
+**未验证**：没有真机或模拟器（构建环境无 KVM），所以**没有实机安装运行过**。首次装到手机上如果有问题，最可能出在个别 ROM 对 `PACKAGE_USAGE_STATS` / `NetworkStatsManager` 的返回差异上。
+
+## 更新日志
+
+| 时间 | 版本 | 变更 |
+|---|---|---|
+| 2026-12-10 | **1.0.0** | 首个版本：应用清单、权限 / 特殊能力透视、隐私体检分、今日使用与流量、权限聚合视图、JSON 导出 |
+
+---
+
+同作者的其他项目：[发财猫视频 · Android IPTV 播放器](https://github.com/finebear-lang/iptv-player-android)
