@@ -1,5 +1,8 @@
 # 明察 MingCha
 
+[![Build APK](https://github.com/finebear-lang/mingcha/actions/workflows/build.yml/badge.svg)](https://github.com/finebear-lang/mingcha/actions/workflows/build.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 一个**只读**的 Android 应用行为观察工具。不用 Root、不用电脑、不用 ADB，把系统里本来就有、但没人替你翻译的事实摊开：每个应用要走了哪些权限、挂着哪些"特殊能力"、今天被用了多久、耗了多少流量。
 
 > 设计前提：不申请 `INTERNET` 权限。数据出不去，不是靠自觉，是靠系统不给这个能力。
@@ -75,6 +78,12 @@ KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gra
 
 `.github/workflows/build.yml` 在每次 push / PR 时构建 release APK，并做一件守门的事：
 **只要 APK 的清单里出现 `INTERNET`，直接让构建失败**。README 里的承诺由 CI 兜底，而不是靠自觉。
+
+## 许可证
+
+[Apache License 2.0](LICENSE)，可商用、可修改、可再分发，需保留版权与许可声明。
+
+第三方组件（AndroidX / Jetpack Compose / Kotlin 等）同为 Apache-2.0，来源与版权见 [NOTICE](NOTICE)。
 
 ## 边界（说清楚，免得误会）
 

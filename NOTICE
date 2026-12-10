@@ -1,0 +1,18 @@
+明察 MingCha
+Copyright 2026 MingCha
+
+本产品包含由第三方开发的软件组件，均以 Apache License 2.0 授权：
+
+- AndroidX / Jetpack（含 Compose、Activity、Core、Lifecycle）
+  Copyright The Android Open Source Project
+  https://developer.android.com/jetpack
+
+- Kotlin 标准库与 kotlinx.coroutines
+  Copyright JetBrains s.r.o.
+  https://kotlinlang.org
+
+- 测试期使用 Paparazzi（仅用于生成截图，不进入 APK）
+  Copyright Square, Inc.
+  https://github.com/cashapp/paparazzi
+
+完整的 Apache License 2.0 文本见同目录的 LICENSE 文件。
