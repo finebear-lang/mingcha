@@ -183,6 +183,7 @@ object Repo {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyMap()
         return try {
             usm.queryAndAggregateUsageStats(start, end)
+                .filterKeys { it != ctx.packageName }
                 .mapValues { it.value.totalTimeInForeground }
                 .filterValues { it > 0 }
         } catch (e: Exception) {
@@ -274,6 +275,7 @@ object Repo {
             if (usm != null) {
                 try {
                     usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)?.forEach { st ->
+                        if (st.packageName == ctx.packageName) return@forEach
                         if (st.totalTimeInForeground > 0) {
                             val arr = rows.getOrPut(st.packageName) { LongArray(3) }
                             arr[0] += st.totalTimeInForeground
@@ -291,12 +293,13 @@ object Repo {
                         emptyList()
                     }
                 }
-                if (pkgs.isEmpty()) return@forEach
+                val visible = pkgs.filter { it != ctx.packageName }
+                if (visible.isEmpty()) return@forEach
                 // 一个 uid 可能对应多个包名：按包数均分，余数给第一个，避免总量对不上
-                val n = pkgs.size
+                val n = visible.size
                 val shareRx = bytes[0] / n
                 val shareTx = bytes[1] / n
-                pkgs.forEachIndexed { i, pkg ->
+                visible.forEachIndexed { i, pkg ->
                     val arr = rows.getOrPut(pkg) { LongArray(3) }
                     arr[1] += if (i == 0) bytes[0] - shareRx * (n - 1) else shareRx
                     arr[2] += if (i == 0) bytes[1] - shareTx * (n - 1) else shareTx
