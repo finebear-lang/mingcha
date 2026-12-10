@@ -183,6 +183,6 @@ class ScreenshotTest {
 
     @Test
     fun about() = shot {
-        AboutScreen(demo)
+        AboutScreen(demo, "1.1.2")
     }
 }

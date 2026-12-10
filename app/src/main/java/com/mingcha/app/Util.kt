@@ -1,5 +1,6 @@
 package com.mingcha.app
 
+import android.content.Context
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,4 +30,11 @@ fun formatBytes(bytes: Long): String {
 fun formatDate(ts: Long): String {
     if (ts <= 0) return "未知"
     return SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(ts))
+}
+
+/** 版本号以系统记录为准，避免界面里写死一份、发版时忘了改。 */
+fun appVersion(context: Context): String = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
+} catch (e: Exception) {
+    "—"
 }

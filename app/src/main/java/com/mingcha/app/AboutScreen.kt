@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun AboutScreen(snap: Snapshot?) {
+fun AboutScreen(snap: Snapshot?, version: String = appVersion(LocalContext.current)) {
     val ctx = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
 
@@ -61,7 +61,7 @@ fun AboutScreen(snap: Snapshot?) {
                 .padding(18.dp),
         ) {
             Column {
-                Text("MINGCHA 1.0.0", fontSize = 11.sp, letterSpacing = 2.sp, color = MC.Primary)
+                Text("MINGCHA $version", fontSize = 11.sp, letterSpacing = 2.sp, color = MC.Primary)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "不用 Root，不用电脑，不用 ADB。\n只借系统本来就有的公开接口，把答案翻译成人话。",
@@ -163,7 +163,7 @@ fun AboutScreen(snap: Snapshot?) {
 
         Spacer(Modifier.height(24.dp))
         Text(
-            "明察 1.0.0 · Apache-2.0 · 单模块、无第三方 SDK、无广告",
+            "明察 $version · Apache-2.0 · 单模块、无第三方 SDK、无广告",
             style = MaterialTheme.typography.bodySmall,
             color = MC.Dim.copy(alpha = 0.7f),
         )
