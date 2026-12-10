@@ -73,13 +73,8 @@ KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gra
 
 ### CI
 
-`ci/build-workflow.yml` 是一份现成的 GitHub Actions 配置：每次 push 构建 release APK，并做一件守门的事——
+`.github/workflows/build.yml` 在每次 push / PR 时构建 release APK，并做一件守门的事：
 **只要 APK 的清单里出现 `INTERNET`，直接让构建失败**。README 里的承诺由 CI 兜底，而不是靠自觉。
-
-启用方式（二选一）：
-
-- 在网页上打开仓库 → Add file → Create new file，路径填 `.github/workflows/build.yml`，把 `ci/build-workflow.yml` 的内容粘进去，提交即可。
-- 或者用带 `workflow` scope 的 token 推送，然后 `git mv ci/build-workflow.yml .github/workflows/build.yml`。
 
 ## 边界（说清楚，免得误会）
 
