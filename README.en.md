@@ -76,19 +76,26 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - minSdk 26 (Android 8.0), targetSdk 35
 - R8 minification + resource shrinking on release; single module, no third-party SDK, no ads, no analytics
 
-`dist/` also contains a prebuilt `明察-1.0.0.apk` (about 1.0 MB, signed), the source zip, and five screenshots.
+Build output lands in `app/build/outputs/apk/release/`. The signed APK is attached to [Releases](https://github.com/finebear-lang/mingcha/releases/latest); the repository only keeps the Paparazzi-rendered screenshots under `dist/screenshots/`.
 
 ### Signing
 
-The repository ships **no signing key**. Without `keystore/mingcha.jks`, release builds fall back to the debug certificate — installable and runnable, but not usable for store updates.
+The repository ships **no signing key**, and the code contains no default password. The build reads them from your local `~/.gradle/gradle.properties`:
 
-To produce a real one:
+```properties
+MINGCHA_STORE_FILE=/absolute/path/to/mingcha-release.jks
+MINGCHA_STORE_PASSWORD=your-password
+MINGCHA_KEY_ALIAS=mingcha
+MINGCHA_KEY_PASSWORD=your-password
+```
 
 ```bash
-keytool -genkeypair -keystore keystore/mingcha.jks -alias mingcha \
-        -keyalg RSA -keysize 2048 -validity 10000
-KEYSTORE_PASSWORD=yourpass KEY_ALIAS=mingcha KEY_PASSWORD=yourpass ./gradlew assembleRelease
+./gradlew assembleRelease   # the output is signed with that certificate
 ```
+
+Without a configured key, release builds fall back to the debug certificate so CI and throwaway builds still produce an APK; CI renames such artifacts to `*-DEBUG-SIGNED.apk` so they cannot be mistaken for a release.
+
+> **1.0.1 switched to a new release certificate.** 1.0.0 used a temporary key, and the two are not interchangeable: anyone on 1.0.0 must uninstall once before installing 1.0.1 or later.
 
 ### Screenshot regression
 
@@ -107,7 +114,7 @@ Screenshots come from Paparazzi rendering the real Compose tree through layoutli
 ## Usage
 
 ```bash
-adb install dist/明察-1.0.0.apk
+adb install dist/明察-1.0.1.apk
 ```
 
 Or copy it to the phone and open it with a file manager. On first launch, tap the amber banner on the home screen and grant **Usage access** in system settings — that is what makes today's screen time and traffic appear.
@@ -160,6 +167,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-10 | **1.0.1** | New release certificate (1.0.0 used a temporary key); signing credentials now come from `~/.gradle/gradle.properties`, with no default password in the code; CI labels debug-signed artifacts |
 | 2026-12-10 | **1.0.0** | First release: app list, permission and special-access inspection, privacy score, usage and traffic today, permission overview, JSON export |
 
 ---

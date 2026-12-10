@@ -13,21 +13,25 @@ android {
         applicationId = "com.mingcha.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         resourceConfigurations += listOf("zh", "en")
     }
 
+    // 发布签名：路径与口令从本机 ~/.gradle/gradle.properties 读取，不写进仓库，也不设默认口令。
+    // 本机没有配置密钥时退回 debug 签名，保证 CI 和临时构建仍能出包；
+    // 但 CI 会把 debug 签名的产物改名成 -DEBUG-SIGNED，避免被误当正式包。
+    val ksPath: String = (project.findProperty("MINGCHA_STORE_FILE") as String?) ?: ""
+    val ksFile = file(ksPath)
+    val hasKey = ksPath.isNotEmpty() && ksFile.exists()
+
     signingConfigs {
-        create("release") {
-            // 仓库里不提交签名文件。本地放了 keystore/mingcha.jks 才会用它，
-            // 否则 release 退回 debug 签名（只适合自己装着玩，不能上架更新）。
-            val store = rootProject.file("keystore/mingcha.jks")
-            if (store.exists()) {
-                storeFile = store
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "mingcha"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "mingcha"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "mingcha"
+        if (hasKey) {
+            create("release") {
+                storeFile = ksFile
+                storePassword = project.findProperty("MINGCHA_STORE_PASSWORD") as String?
+                keyAlias = (project.findProperty("MINGCHA_KEY_ALIAS") as String?) ?: "mingcha"
+                keyPassword = project.findProperty("MINGCHA_KEY_PASSWORD") as String?
             }
         }
     }
@@ -37,7 +41,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (rootProject.file("keystore/mingcha.jks").exists()) {
+            signingConfig = if (hasKey) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

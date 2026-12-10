@@ -45,6 +45,24 @@ jobs:
           fi
           echo "OK: 没有 INTERNET 权限"
 
+      # 本机/CI 没有发布密钥时，release 会退回 debug 签名。把这种产物改名，
+      # 避免有人从 Actions 下载后误当正式包分发。
+      - name: Check release signature
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          CERT=$("$BT/apksigner" verify --print-certs "$APK" | grep "certificate DN" | head -1)
+          echo "signer: $CERT"
+          if echo "$CERT" | grep -q "CN=Android Debug"; then
+            NEW="${APK%.apk}-DEBUG-SIGNED.apk"
+            mv "$APK" "$NEW"
+            echo "::warning::release APK 是 debug 签名（本机没有发布密钥），已改名为 $(basename "$NEW")"
+            { echo "### :warning: 这个产物是 **debug 签名**，不能当正式包分发"
+              echo "已重命名为 \`$(basename "$NEW")\`。"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### :white_check_mark: 发布密钥签名" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

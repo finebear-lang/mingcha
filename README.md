@@ -76,19 +76,26 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - minSdk 26（Android 8.0），targetSdk 35
 - release 启用 R8 混淆 + 资源压缩，单模块，无第三方 SDK、无广告、无统计
 
-`dist/` 里也放了一份构建好的产物：`明察-1.0.0.apk`（约 1.0 MB，已签名）、源码 zip、五张截图。
+构建产物在 `app/build/outputs/apk/release/`。已经签好名的安装包放在 [Releases](https://github.com/finebear-lang/mingcha/releases/latest)，仓库里只保留 Paparazzi 渲染的截图（`dist/screenshots/`）。
 
 ### 签名
 
-仓库**不包含**签名文件。没有 `keystore/mingcha.jks` 时，release 自动退回 debug 签名——能装、能跑，但不能用于应用商店更新。
+仓库**不包含**签名文件，代码里也没有默认口令。构建时从本机 `~/.gradle/gradle.properties` 读取：
 
-自己出正式包：
+```properties
+MINGCHA_STORE_FILE=/绝对路径/mingcha-release.jks
+MINGCHA_STORE_PASSWORD=你的口令
+MINGCHA_KEY_ALIAS=mingcha
+MINGCHA_KEY_PASSWORD=你的口令
+```
 
 ```bash
-keytool -genkeypair -keystore keystore/mingcha.jks -alias mingcha \
-        -keyalg RSA -keysize 2048 -validity 10000
-KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gradlew assembleRelease
+./gradlew assembleRelease   # 产物直接用该证书签名
 ```
+
+本机没有配置密钥时，release 退回 debug 签名，保证 CI 和临时构建仍能出包；CI 会把这种产物改名成 `*-DEBUG-SIGNED.apk`，不会被误当正式包。
+
+> **1.0.1 更换了发布证书。** 1.0.0 用的是临时密钥，两者不兼容：装过 1.0.0 的需要先卸载，从 1.0.1 起才能正常覆盖升级。
 
 ### 截图回归
 
@@ -107,7 +114,7 @@ KEYSTORE_PASSWORD=你的密码 KEY_ALIAS=mingcha KEY_PASSWORD=你的密码 ./gra
 ## 使用
 
 ```bash
-adb install dist/明察-1.0.0.apk
+adb install dist/明察-1.0.1.apk
 ```
 
 或者拷到手机上用文件管理器打开。首次进入后点首页那条黄色提示，去系统设置里打开「使用情况访问」，今天的使用时长和流量才会出现。
@@ -160,6 +167,7 @@ app/src/main/java/com/mingcha/app/
 
 | 时间 | 版本 | 变更 |
 |---|---|---|
+| 2026-12-10 | **1.0.1** | 更换发布签名证书（1.0.0 为临时密钥）；签名配置改为从 `~/.gradle/gradle.properties` 读取，代码中不再有默认口令；CI 会标注 debug 签名产物 |
 | 2026-12-10 | **1.0.0** | 首个版本：应用清单、权限 / 特殊能力透视、隐私体检分、今日使用与流量、权限聚合视图、JSON 导出 |
 
 ---
