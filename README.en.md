@@ -23,11 +23,14 @@ A **read-only** Android app behaviour inspector. No root, no computer, no ADB. I
 
 ## Risk model
 
-An app's risk score = Σ weights of its sensitive permissions + Σ weights of its special access (system apps ×0.85), capped at 100.
+Permissions are first grouped by category, so "many permissions" no longer means "maximum score" by itself:
 
-- Permission weights, examples: background location 26, read SMS 18, read call log 14, microphone 12, precise location 12, camera 10, read contacts 10, overlay 12…
-- Special access: accessibility 25, device admin 25, notification listener 15, overlay 12, usage access 10, battery whitelist 6
-- Bands: ≥60 high, 30–59 medium, <30 low
+- Within a category, the heaviest permission counts in full and the rest at 30% (categories: location / camera & mic / contacts / messages & calls / files & media / system & overlay / sensors / network)
+- Special access (accessibility 25, device admin 25, notification listener 15, overlay 12, usage access 10, battery whitelist 6) is added separately
+- System apps are scaled by 0.85
+- The raw score is compressed into **0–97**: `100 × (1 − e^(−raw / 80))`
+
+A heavy app with 29 permissions lands around 88–95 rather than every one pinning at 100, so the ranking stays useful. Bands: ≥60 high, 30–59 medium, <30 low.
 
 Privacy score = `100 - average risk × 1.1`, clamped to 15–97.
 
@@ -164,14 +167,17 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 ## Verified / not verified
 
-**Verified:** Gradle build passes (debug + release), R8 passes, the APK signature is valid, the manifest declares exactly two permissions and no `INTERNET`, the launcher icon resolves, all five screens render from the real Compose code, and CI is green.
+**Verified on a real device:** installed and run on a Xiaomi M332BF (Android 17, API 37); went through Home, Apps, Detail and Permissions; checked both the granted and revoked states, the 14-day backfill, the time/traffic toggle and history rebuild. Numbers match the system's usage events (6 h 14 min today).
 
-**Not verified:** there is no device or emulator here (the build machine has no KVM), so the app has **never been installed and run on real hardware**. If something breaks on a phone, the likely cause is a ROM difference in `PACKAGE_USAGE_STATS` or `NetworkStatsManager`.
+**Verified in the build:** Gradle build, R8, APK signature, exactly two permissions with no `INTERNET`, screenshot tests, CI.
+
+**Not verified:** how other vendors' ROMs aggregate usage (Huawei / OPPO / Samsung may bucket differently), Android 8–10 devices, and 90-day rolling performance.
 
 ## Changelog
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-10 | **1.2.0** | Risk scoring reworked: permissions are grouped by category then compressed, so heavy apps no longer all pin at 100; today's usage is computed from live events; a history schema bump clears and recomputes old rows |
 | 2026-12-10 | **1.1.3** | Fixed history accounting: durations were double-counted (a week could show 160 hours) and traffic backfill piled onto one day; existing rows are dropped and recomputed on upgrade |
 | 2026-12-10 | **1.1.2** | The About screen now reads the version from the system instead of a hardcoded string (1.0.0–1.1.1 wrongly showed 1.0.0) |
 | 2026-12-10 | **1.1.1** | Unauthorised state: metrics that need Usage access now read "Needs permission" with a shortcut to grant it instead of showing 0; app count and risk scores are unaffected |

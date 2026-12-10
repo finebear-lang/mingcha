@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.admin.DevicePolicyManager
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -21,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
+import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
@@ -83,7 +85,7 @@ object Repo {
     private const val BACKFILL_DAYS = 14
 
     /** 历史库结构版本；改动计算口径时 +1，老数据会被丢弃并重新回填。 */
-    private const val HISTORY_SCHEMA = 2
+    private const val HISTORY_SCHEMA = 4
 
     private var storeRef: HistoryStore? = null
 
@@ -121,6 +123,61 @@ object Repo {
     @Suppress("DEPRECATION")
     private fun legacyOpMode(ops: AppOpsManager, op: String, uid: Int, pkg: String): Int =
         ops.checkOpNoThrow(op, uid, pkg)
+
+    /** 权限归类：同类里的多条权限只按其中最重的一条计入，再给其余一点叠加权重。 */
+    private fun categoryOf(name: String): String = when (name) {
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_MEDIA_LOCATION" -> "location"
+
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO" -> "camera_mic"
+
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.GET_ACCOUNTS" -> "contacts"
+
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS",
+        "android.permission.SEND_SMS",
+        "android.permission.READ_CALL_LOG",
+        "android.permission.WRITE_CALL_LOG",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.READ_PHONE_NUMBERS" -> "messages"
+
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR" -> "files"
+
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.REQUEST_DELETE_PACKAGES",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.POST_NOTIFICATIONS" -> "system"
+
+        "android.permission.BODY_SENSORS",
+        "android.permission.ACTIVITY_RECOGNITION" -> "sensors"
+
+        "android.permission.NEARBY_WIFI_DEVICES",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.FOREGROUND_SERVICE" -> "network"
+
+        else -> "other"
+    }
 
     private fun permItem(pm: PackageManager, name: String): PermItem? {
         PERM_META[name]?.let { (label, weight) ->
@@ -183,26 +240,40 @@ object Repo {
 
     // ---------------- 使用与流量 ----------------
 
+    /**
+     * 今日用量从 usage 事件流现算：按包名 + Activity 配对 RESUMED/PAUSED。
+     * 系统日桶要等落盘、可能滞后半小时以上，事件流是实时的，和系统设置里看到的一致。
+     */
     private fun usageToday(ctx: Context, start: Long, end: Long): Map<String, Long> {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyMap()
         val out = HashMap<String, Long>()
-        val todayKey = Days.key(start)
-        return try {
-            // 用日桶统计，和历史回填保持同一口径。
-            // queryAndAggregateUsageStats 在部分 ROM 上会把窗口内的多个桶累加，导致今日时长虚高。
-            usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)?.forEach { st ->
-                if (st.packageName == ctx.packageName) return@forEach
-                // 只认“起始时间落在今天”的桶：窗口恰好从 0 点开始时，
-                // 系统会连前一天那个桶一起返回，累加会让今日时长翻倍。
-                if (Days.key(st.firstTimeStamp) != todayKey) return@forEach
-                if (st.totalTimeInForeground <= 0) return@forEach
-                out[st.packageName] = (out[st.packageName] ?: 0L) + st.totalTimeInForeground
+        // 每个包只记一个"当前前台起点"：系统转场时可能先 RESUMED 新 Activity 再 PAUSED 旧的，
+        // 按包去重比按 Activity 统计更稳，和系统设置里显示的时长一致。
+        val running = HashMap<String, Long>()
+        try {
+            val events = usm.queryEvents(start, end) ?: return emptyMap()
+            val e = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e)
+                val pkg = e.packageName ?: continue
+                when (e.eventType) {
+                    UsageEvents.Event.MOVE_TO_FOREGROUND -> running[pkg] = e.timeStamp
+                    UsageEvents.Event.MOVE_TO_BACKGROUND, UsageEvents.Event.ACTIVITY_STOPPED -> {
+                        val began = running.remove(pkg) ?: continue
+                        if (pkg == ctx.packageName) continue
+                        out[pkg] = (out[pkg] ?: 0L) + (e.timeStamp - began).coerceAtLeast(0L)
+                    }
+                }
             }
-            out
+            running.forEach { (pkg, began) ->
+                if (pkg != ctx.packageName) {
+                    out[pkg] = (out[pkg] ?: 0L) + (end - began).coerceAtLeast(0L)
+                }
+            }
         } catch (e: Exception) {
-            Log.w("MingChaHistory", "usageToday failed: ${e.javaClass.simpleName}: ${e.message}")
-            emptyMap()
+            Log.w("MingChaHistory", "queryEvents failed: ${e.javaClass.simpleName}: ${e.message}")
         }
+        return out
     }
 
     private fun netToday(ctx: Context, start: Long, end: Long): Map<Int, Long> {
@@ -242,7 +313,11 @@ object Repo {
         val today = Days.key(System.currentTimeMillis())
         val schema = prefs(ctx).getInt("history_schema", 0)
         val schemaChanged = schema < HISTORY_SCHEMA
-        if (schemaChanged) prefs(ctx).edit().putInt("history_schema", HISTORY_SCHEMA).apply()
+        if (schemaChanged) {
+            // 统计口径变了：旧数据不可信，整表清空后重算
+            h.clear()
+            prefs(ctx).edit().putInt("history_schema", HISTORY_SCHEMA).apply()
+        }
         val full = schemaChanged || prefs(ctx).getString("last_backfill_day", null) != today
         val keys = Days.lastN(if (full) BACKFILL_DAYS else 1)
         val keySet = keys.toHashSet()
@@ -387,7 +462,21 @@ object Repo {
 
         val usage = if (hasUsage) usageToday(ctx, start, now) else emptyMap()
         val netByUid = if (hasUsage) netToday(ctx, start, now) else emptyMap()
-        val history = if (hasUsage) backfill(ctx) else store(ctx).totals(Days.lastN(14))
+        val history = if (hasUsage) {
+            backfill(ctx)
+            // 事件流算出来的今日数据更及时，合并进当天那一行（MAX 只增不减）
+            if (usage.isNotEmpty()) {
+                val todayKey = Days.key(now)
+                val rows = HashMap<String, LongArray>()
+                usage.forEach { (pkg, ms) ->
+                    rows.getOrPut(pkg) { LongArray(3) }[0] = ms
+                }
+                store(ctx).merge(todayKey, rows)
+            }
+            store(ctx).totals(Days.lastN(14))
+        } else {
+            store(ctx).totals(Days.lastN(14))
+        }
 
         val entries = ArrayList<AppEntry>(pkgs.size)
         for (pi in pkgs) {
@@ -412,9 +501,16 @@ object Repo {
 
             val specials = buildSpecials(ctx, pkg, ai.uid, listeners, a11y, admins, overlay, power)
 
-            var risk = perms.sumOf { it.weight } + specials.sumOf { it.weight }
-            if (system) risk = (risk * 0.85).roundToInt()
-            risk = risk.coerceIn(0, 100)
+            // 同一类别的权限不直接相加：取最重的一条，其余按 30% 计入，
+            // 再把各类得分相加，最后用饱和曲线压到 0–97，避免"权限多就必然 100 分"。
+            var raw = perms.groupBy { categoryOf(it.name) }
+                .values
+                .sumOf { group ->
+                    val weights = group.map { it.weight }.sortedDescending()
+                    weights.first() + (weights.drop(1).sum() * 0.3)
+                } + specials.sumOf { it.weight }
+            if (system) raw *= 0.85
+            val risk = (100.0 * (1.0 - exp(-raw / 80.0))).roundToInt().coerceIn(0, 97)
 
             val size = try {
                 File(ai.sourceDir).length()
