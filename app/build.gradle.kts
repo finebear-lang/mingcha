@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -22,11 +24,11 @@ android {
     // 本机没有配置密钥时退回 debug 签名，保证 CI 和临时构建仍能出包；
     // 但 CI 会把 debug 签名的产物改名成 -DEBUG-SIGNED，避免被误当正式包。
     val ksPath: String = (project.findProperty("MINGCHA_STORE_FILE") as String?) ?: ""
-    val ksFile = file(ksPath)
-    val hasKey = ksPath.isNotEmpty() && ksFile.exists()
+    val ksFile: File? = if (ksPath.isEmpty()) null else file(ksPath)
+    val hasKey = ksFile != null && ksFile.exists()
 
     signingConfigs {
-        if (hasKey) {
+        if (hasKey && ksFile != null) {
             create("release") {
                 storeFile = ksFile
                 storePassword = project.findProperty("MINGCHA_STORE_PASSWORD") as String?
