@@ -155,13 +155,13 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(
                         "今日前台",
-                        if (snap.hasUsageAccess) formatDuration(snap.totalUsage) else "未授权",
+                        if (snap.hasUsageAccess) formatDuration(snap.totalUsage) else "需要授权",
                         "全机使用时长",
                         Modifier.weight(1f),
                     )
                     StatTile(
                         "今日流量",
-                        if (snap.hasUsageAccess) formatBytes(snap.totalNet) else "未授权",
+                        if (snap.hasUsageAccess) formatBytes(snap.totalNet) else "需要授权",
                         "Wi-Fi + 移动网络",
                         Modifier.weight(1f),
                     )
@@ -170,7 +170,7 @@ fun HomeScreen(
         }
 
         item {
-            HistoryTrendCard(history = snap.history, hasAccess = snap.hasUsageAccess)
+            HistoryTrendCard(history = snap.history, hasAccess = snap.hasUsageAccess, onGrant = onGrantUsage)
         }
 
         item {
@@ -287,7 +287,26 @@ fun AppRow(app: AppEntry, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HistoryTrendCard(history: List<DayPoint>, hasAccess: Boolean) {
+private fun HistoryTrendCard(history: List<DayPoint>, hasAccess: Boolean, onGrant: () -> Unit) {
+    if (!hasAccess) {
+        CardBox {
+            Column {
+                Text("近 7 天", style = MaterialTheme.typography.titleMedium, color = MC.Text)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "趋势需要「使用情况访问」授权后才能生成。应用清单和风险评分不受影响。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                )
+                Spacer(Modifier.height(4.dp))
+                TextButton(onClick = onGrant) {
+                    Text("去开启", color = MC.Primary)
+                }
+            }
+        }
+        return
+    }
+
     val last7 = history.takeLast(7)
     val prev7 = history.dropLast(7).takeLast(7)
     val hasData = last7.any { it.usage > 0 } || prev7.any { it.usage > 0 }

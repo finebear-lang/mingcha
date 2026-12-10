@@ -169,6 +169,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-10 | **1.1.1** | Unauthorised state: metrics that need Usage access now read "Needs permission" with a shortcut to grant it instead of showing 0; app count and risk scores are unaffected |
 | 2026-12-10 | **1.1.0** | History: local SQLite records each app's daily foreground time and traffic for 90 days; 7-day trend on Home, 14-day trend on the detail screen; first launch backfills 14 days from the system; one-tap wipe in About; 明察 itself is excluded from the stats |
 | 2026-12-10 | **1.0.1** | New release certificate (1.0.0 used a temporary key); signing credentials now come from `~/.gradle/gradle.properties`, with no default password in the code; CI labels debug-signed artifacts |
 | 2026-12-10 | **1.0.0** | First release: app list, permission and special-access inspection, privacy score, usage and traffic today, permission overview, JSON export |

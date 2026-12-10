@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,13 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 @Composable
-fun DetailScreen(app: AppEntry, history: List<DayPoint>, onBack: () -> Unit) {
+fun DetailScreen(
+    app: AppEntry,
+    history: List<DayPoint>,
+    hasUsage: Boolean,
+    onGrantUsage: () -> Unit,
+    onBack: () -> Unit,
+) {
     val ctx = LocalContext.current
 
     Column(Modifier.fillMaxSize()) {
@@ -145,13 +152,17 @@ fun DetailScreen(app: AppEntry, history: List<DayPoint>, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(
                         "今日前台",
-                        if (app.usedToday > 0) formatDuration(app.usedToday) else "未使用",
+                        when {
+                            !hasUsage -> "需要授权"
+                            app.usedToday > 0 -> formatDuration(app.usedToday)
+                            else -> "未使用"
+                        },
                         "本机统计",
                         Modifier.weight(1f),
                     )
                     StatTile(
                         "今日流量",
-                        formatBytes(app.netToday),
+                        if (hasUsage) formatBytes(app.netToday) else "需要授权",
                         "Wi-Fi + 移动",
                         Modifier.weight(1f),
                     )
@@ -159,7 +170,7 @@ fun DetailScreen(app: AppEntry, history: List<DayPoint>, onBack: () -> Unit) {
             }
 
             item {
-                AppHistoryCard(history)
+                AppHistoryCard(history, hasUsage, onGrantUsage)
             }
 
             if (app.specials.isNotEmpty()) {
@@ -299,7 +310,24 @@ private fun InfoRow(label: String, value: String) {
 }
 
 @Composable
-private fun AppHistoryCard(history: List<DayPoint>) {
+private fun AppHistoryCard(history: List<DayPoint>, hasUsage: Boolean, onGrant: () -> Unit) {
+    if (!hasUsage) {
+        CardBox {
+            Column {
+                Text("近 14 天", style = MaterialTheme.typography.titleMedium, color = MC.Text)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "趋势需要「使用情况访问」授权后才能生成。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                )
+                Spacer(Modifier.height(4.dp))
+                TextButton(onClick = onGrant) { Text("去开启", color = MC.Primary) }
+            }
+        }
+        return
+    }
+
     var metric by remember { mutableStateOf(0) }
     val values = history.map { if (metric == 0) it.usage else it.net }
     val cur = history.takeLast(7)

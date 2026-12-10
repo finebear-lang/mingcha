@@ -169,7 +169,18 @@ fun MingChaApp() {
                             value = withContext(Dispatchers.IO) { Repo.appSeries(ctx, app.pkg) }
                         }
                         Box(Modifier.navigationBarsPadding()) {
-                            DetailScreen(app = app, history = series, onBack = { dest = Dest.Apps })
+                            DetailScreen(
+                                app = app,
+                                history = series,
+                                hasUsage = snap?.hasUsageAccess == true,
+                                onGrantUsage = {
+                                    try {
+                                        ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                                    } catch (e: Exception) {
+                                    }
+                                },
+                                onBack = { dest = Dest.Apps },
+                            )
                         }
                     }
                 }

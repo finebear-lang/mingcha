@@ -146,6 +146,21 @@ class ScreenshotTest {
         }
     }
 
+    private val demoNoAccess = demo.copy(
+        hasUsageAccess = false,
+        history = demoHistory.map { DayPoint(it.day, 0, 0) },
+    )
+
+    @Test
+    fun homeNoAccess() = shot {
+        HomeScreen(demoNoAccess, false, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun detailNoAccess() = shot {
+        DetailScreen(demoNoAccess.apps.first(), emptyList(), false, {}) {}
+    }
+
     @Test
     fun home() = shot {
         HomeScreen(demo, false, {}, {}, {}, {}, {})
@@ -158,7 +173,7 @@ class ScreenshotTest {
 
     @Test
     fun detail() = shot {
-        DetailScreen(demo.apps.first(), demoHistory) {}
+        DetailScreen(demo.apps.first(), demoHistory, true, {}) {}
     }
 
     @Test
