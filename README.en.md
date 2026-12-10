@@ -1,0 +1,167 @@
+# MingCha 明察
+
+[中文说明](README.md) | English
+
+[![Build APK](https://github.com/finebear-lang/mingcha/actions/workflows/build.yml/badge.svg)](https://github.com/finebear-lang/mingcha/actions/workflows/build.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
+A **read-only** Android app behaviour inspector. No root, no computer, no ADB. It takes facts the system already knows but never translates for you and lays them out: which permissions each app asked for, which "special access" it holds, how long it was in the foreground today, how much traffic it used.
+
+> **Design premise: the app does not request `INTERNET`.** Data cannot leave because the system does not grant the capability — not because the app promises to behave.
+
+**Download:** [latest release](https://github.com/finebear-lang/mingcha/releases/latest) — requires Android 8.0 or newer
+
+## Features
+
+| Screen | Contents |
+|---|---|
+| Home | Privacy score, installed app count, high-risk count, total foreground time and traffic today, the five riskiest apps, the most-requested permissions |
+| Apps | Search, sort by risk / usage today / name; each row shows a risk level and a permission summary |
+| App detail | Risk bar, foreground time today, traffic today, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, shortcut to the system app-info page |
+| Permissions | Grouped by permission: how many apps hold each one, tap to see the list |
+| About | The three rules, current status, JSON export via the system share sheet |
+
+## Risk model
+
+An app's risk score = Σ weights of its sensitive permissions + Σ weights of its special access (system apps ×0.85), capped at 100.
+
+- Permission weights, examples: background location 26, read SMS 18, read call log 14, microphone 12, precise location 12, camera 10, read contacts 10, overlay 12…
+- Special access: accessibility 25, device admin 25, notification listener 15, overlay 12, usage access 10, battery whitelist 6
+- Bands: ≥60 high, 30–59 medium, <30 low
+
+Privacy score = `100 - average risk × 1.1`, clamped to 15–97.
+
+## Screenshots
+
+Rendered from the real Compose code with Paparazzi + layoutlib — not mockups. Sample data is for demonstration:
+
+| | |
+|---|---|
+| ![Home](dist/screenshots/01-首页.png) | ![Apps](dist/screenshots/02-应用清单.png) |
+| ![App detail](dist/screenshots/03-应用详情.png) | ![Permissions](dist/screenshots/04-权限总览.png) |
+
+## Permissions
+
+Only two are declared:
+
+- `QUERY_ALL_PACKAGES` — required on Android 11+ to list every installed app
+- `PACKAGE_USAGE_STATS` — a special access the user grants in system settings; without it the app still works, usage and traffic simply show as not granted
+
+**No** `INTERNET`, and no runtime permissions for storage, contacts or location.
+
+## Privacy and security
+
+| | |
+|---|---|
+| Network | No `INTERNET` in the manifest — not a promise, a missing capability. It cannot upload even if it wanted to |
+| Data | Everything is computed in memory and dropped; no database, nothing written to disk, no history |
+| Export | Uses the system share sheet (`ACTION_SEND`); whether it leaves, and to whom, is the user's decision |
+| Exported components | Only the launcher is `exported="true"`; other apps cannot open detail or permission screens |
+| Permissions | Two, neither of them a runtime-sensitive one; no camera, microphone, contacts or location |
+
+## Build
+
+Requires JDK 17 and the Android SDK (compileSdk 35 / build-tools 35.0.0). From the repository root:
+
+```bash
+# 1. Point Gradle at your SDK (or just open the project in Android Studio)
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties
+
+# 2. Build
+./gradlew assembleRelease
+# Output: app/build/outputs/apk/release/app-release.apk
+```
+
+- Kotlin 2.0.21 / AGP 8.7.3 / Gradle 8.9 (wrapper included) / JDK 17
+- minSdk 26 (Android 8.0), targetSdk 35
+- R8 minification + resource shrinking on release; single module, no third-party SDK, no ads, no analytics
+
+`dist/` also contains a prebuilt `明察-1.0.0.apk` (about 1.0 MB, signed), the source zip, and five screenshots.
+
+### Signing
+
+The repository ships **no signing key**. Without `keystore/mingcha.jks`, release builds fall back to the debug certificate — installable and runnable, but not usable for store updates.
+
+To produce a real one:
+
+```bash
+keytool -genkeypair -keystore keystore/mingcha.jks -alias mingcha \
+        -keyalg RSA -keysize 2048 -validity 10000
+KEYSTORE_PASSWORD=yourpass KEY_ALIAS=mingcha KEY_PASSWORD=yourpass ./gradlew assembleRelease
+```
+
+### Screenshot regression
+
+Screenshots come from Paparazzi rendering the real Compose tree through layoutlib:
+
+```bash
+./gradlew recordPaparazziDebug      # regenerate app/src/test/snapshots/images/
+./gradlew verifyPaparazziDebug      # compare against the reference images; UI changes fail the build
+```
+
+### CI
+
+`.github/workflows/build.yml` builds the release APK on every push / PR and guards one thing:
+**if the APK manifest ever contains `INTERNET`, the build fails.** The promise in this README is enforced by CI, not by good intentions.
+
+## Usage
+
+```bash
+adb install dist/明察-1.0.0.apk
+```
+
+Or copy it to the phone and open it with a file manager. On first launch, tap the amber banner on the home screen and grant **Usage access** in system settings — that is what makes today's screen time and traffic appear.
+
+## Project layout
+
+```
+app/src/main/java/com/mingcha/app/
+├── MainActivity.kt   app shell and navigation
+├── Repo.kt           read-only data layer: permissions, special access, usage, traffic
+├── Models.kt         AppEntry / Snapshot and friends
+├── HomeScreen.kt     home
+├── AppsScreen.kt     app list
+├── DetailScreen.kt   app detail
+├── PermsScreen.kt    permission overview
+├── AboutScreen.kt    about
+├── Components.kt     score ring, risk pills, icon loading
+├── Theme.kt          colours and type
+└── Util.kt           formatting helpers
+```
+
+## Tech stack
+
+- Kotlin 2.0.21 / Jetpack Compose (Material 3)
+- AGP 8.7.3 / Gradle 8.9 / JDK 17
+- R8 (release minification + resource shrinking)
+- minSdk 26 (Android 8.0) / targetSdk 35
+- Single module, no networking library, no ad SDK
+
+## License
+
+[Apache License 2.0](LICENSE) — use it, change it, redistribute it; keep the copyright and licence notices.
+
+Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as well; see [NOTICE](NOTICE).
+
+## Boundaries (plain talk)
+
+- Read-only: it will not revoke permissions, kill background apps or fake system state. When action is needed, the detail screen takes you to system settings.
+- Traffic figures come from `NetworkStatsManager`; some ROMs restrict the mobile query without a SIM, in which case it is skipped silently.
+- The risk score is a heuristic for ordering, not a verdict: it only answers "who should I look at first".
+- `QUERY_ALL_PACKAGES` is a sensitive permission for Google Play. This build is meant for sideloading, personal use or F-Droid, not for a Play listing.
+
+## Verified / not verified
+
+**Verified:** Gradle build passes (debug + release), R8 passes, the APK signature is valid, the manifest declares exactly two permissions and no `INTERNET`, the launcher icon resolves, all five screens render from the real Compose code, and CI is green.
+
+**Not verified:** there is no device or emulator here (the build machine has no KVM), so the app has **never been installed and run on real hardware**. If something breaks on a phone, the likely cause is a ROM difference in `PACKAGE_USAGE_STATS` or `NetworkStatsManager`.
+
+## Changelog
+
+| When | Version | What changed |
+|---|---|---|
+| 2026-12-10 | **1.0.0** | First release: app list, permission and special-access inspection, privacy score, usage and traffic today, permission overview, JSON export |
+
+---
+
+Other projects by the same author: [FatCat IPTV Player](https://github.com/finebear-lang/iptv-player-android)
