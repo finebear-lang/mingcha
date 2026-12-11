@@ -142,7 +142,8 @@ class ScreenshotTest {
             .groupBy { it.first.name }
             .map { (name, list) ->
                 val item = list.first().first
-                PermUsage(name, name, item.weight, list.map { it.second }.distinct().sorted())
+                // 和 Repo 一致：显示中文 label，name 只用于归类
+                PermUsage(item.name, item.label, item.weight, list.map { it.second }.distinct().sorted())
             }
             .sortedByDescending { it.apps.size * it.weight }
 
