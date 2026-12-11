@@ -154,9 +154,9 @@ fun HomeScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(
-                        "今日前台",
+                        "今日屏幕时间",
                         if (snap.hasUsageAccess) formatDuration(snap.totalUsage) else "需要授权",
-                        "全机使用时长",
+                        "全机前台时长",
                         Modifier.weight(1f),
                     )
                     StatTile(

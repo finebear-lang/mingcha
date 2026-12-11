@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -151,7 +152,7 @@ fun DetailScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(
-                        "今日前台",
+                        "今日屏幕时间",
                         when {
                             !hasUsage -> "需要授权"
                             app.usedToday > 0 -> formatDuration(app.usedToday)
@@ -377,17 +378,20 @@ private fun AppHistoryCard(history: List<DayPoint>, hasUsage: Boolean, onGrant: 
 @Composable
 private fun MetricChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
-            .background(if (selected) MC.Primary.copy(alpha = 0.18f) else MC.Surface2)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            fontSize = 11.5.sp,
-            color = if (selected) MC.Primary else MC.Dim,
-        )
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) MC.Primary.copy(alpha = 0.18f) else MC.Surface2)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(text, fontSize = 11.5.sp, color = if (selected) MC.Primary else MC.Dim)
+        }
     }
 }
 

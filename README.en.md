@@ -142,6 +142,12 @@ app/src/main/java/com/mingcha/app/
 └── Util.kt           formatting helpers
 ```
 
+## Design notes
+
+The UI went through a review against Apple's eight HIG principles (purpose, agency, responsibility, familiarity,
+flexibility, simplicity, craft, delight). Findings and the checklist live in [docs/design.md](docs/design.md).
+Two fixes came out of it: consistent wording, and 48dp touch targets.
+
 ## Tech stack
 
 - Kotlin 2.0.21 / Jetpack Compose (Material 3)
@@ -177,6 +183,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-11 | **1.3.0** | Design review: unified the "screen time" wording; touch targets raised to 48dp (visuals unchanged); added [design notes](docs/design.md) |
 | 2026-12-10 | **1.2.0** | Risk scoring reworked: permissions are grouped by category then compressed, so heavy apps no longer all pin at 100; today's usage is computed from live events; a history schema bump clears and recomputes old rows |
 | 2026-12-10 | **1.1.3** | Fixed history accounting: durations were double-counted (a week could show 160 hours) and traffic backfill piled onto one day; existing rows are dropped and recomputed on upgrade |
 | 2026-12-10 | **1.1.2** | The About screen now reads the version from the system instead of a hardcoded string (1.0.0–1.1.1 wrongly showed 1.0.0) |

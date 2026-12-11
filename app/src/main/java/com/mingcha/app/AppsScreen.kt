@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,19 +109,27 @@ fun AppsScreen(snap: Snapshot?, loading: Boolean, onOpenApp: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SortMode.entries.forEach { mode ->
                     val selected = mode == sort
+                    // 视觉上还是小药丸，但可点区域补到 48dp（Material/Apple 的最小触控标准）
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(if (selected) MC.Primary.copy(alpha = 0.18f) else MC.Surface)
-                            .clickable { sort = mode }
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
+                            .clickable { sort = mode },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            mode.label,
-                            fontSize = 12.sp,
-                            color = if (selected) MC.Primary else MC.Dim,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) MC.Primary.copy(alpha = 0.18f) else MC.Surface)
+                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                mode.label,
+                                fontSize = 12.sp,
+                                color = if (selected) MC.Primary else MC.Dim,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
                     }
                 }
             }
