@@ -15,11 +15,11 @@ A **read-only** Android app behaviour inspector. No root, no computer, no ADB. I
 
 | Screen | Contents |
 |---|---|
-| Home | Privacy score, installed app count, high-risk count, foreground time and traffic today, **a 7-day trend**, the five riskiest apps, the most-requested permissions |
+| Home | Privacy score (expandable explanation of the formula), installed app count, high-risk count, foreground time and traffic today, **a 7-day trend**, the five riskiest apps, the most-requested permissions |
 | Apps | Search, sort by risk / usage today / name; each row shows a risk level and a permission summary |
-| App detail | Risk bar, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, shortcut to the system app-info page |
+| App detail | Risk bar with an **expandable breakdown (where every point comes from)**, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, shortcut to the system app-info page |
 | Permissions | Grouped by permission: how many apps hold each one, tap to see the list |
-| About | The three rules, current status, JSON export via the system share sheet |
+| About | The three rules, current status, **appearance (follow system / dark / light)**, JSON export via the system share sheet |
 
 ## Risk model
 
@@ -34,6 +34,8 @@ A heavy app with 29 permissions lands around 88–95 rather than every one pinni
 
 Privacy score = `100 - average risk × 1.1`, clamped to 15–97.
 
+**The number is not a black box:** on an app's detail page, "how is this score calculated?" lists the points per category, each special access separately, the raw total, the system-app discount and the saturation curve. The screen and the model share one implementation (`RiskModel`); the home screen exposes the overall formula the same way.
+
 ## Screenshots
 
 Rendered from the real Compose code with Paparazzi + layoutlib — not mockups. Sample data is for demonstration:
@@ -42,6 +44,7 @@ Rendered from the real Compose code with Paparazzi + layoutlib — not mockups. 
 |---|---|
 | ![Home](dist/screenshots/01-首页.png) | ![Apps](dist/screenshots/02-应用清单.png) |
 | ![App detail](dist/screenshots/03-应用详情.png) | ![Permissions](dist/screenshots/04-权限总览.png) |
+| ![Light theme](dist/screenshots/06-浅色首页.png) | ![Score breakdown](dist/screenshots/07-算分过程.png) |
 
 ## Permissions
 

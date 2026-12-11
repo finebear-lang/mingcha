@@ -38,6 +38,15 @@ data class AppEntry(
             risk >= 30 -> RiskLevel.MID
             else -> RiskLevel.LOW
         }
+
+    /** 详情页解释用：risk 拆成各项来源。算法与 Repo 共用 RiskModel，不会各算各的。 */
+    val riskParts: List<RiskPart> get() = RiskModel.parts(perms, specials)
+
+    /** 折扣前的原始分。 */
+    val riskRawSum: Double get() = riskParts.sumOf { it.points }
+
+    /** 打完系统应用折扣后的原始分，喂给饱和曲线的那一个。 */
+    val riskRaw: Double get() = RiskModel.raw(perms, specials, system)
 }
 
 enum class RiskLevel(val label: String) { HIGH("高"), MID("中"), LOW("低") }

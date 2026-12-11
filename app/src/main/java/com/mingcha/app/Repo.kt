@@ -22,8 +22,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
-import kotlin.math.exp
-import kotlin.math.roundToInt
 
 /**
  * 只读的数据层：把"系统里本来就有、但没人替你翻译"的事实收集起来。
@@ -123,61 +121,6 @@ object Repo {
     @Suppress("DEPRECATION")
     private fun legacyOpMode(ops: AppOpsManager, op: String, uid: Int, pkg: String): Int =
         ops.checkOpNoThrow(op, uid, pkg)
-
-    /** 权限归类：同类里的多条权限只按其中最重的一条计入，再给其余一点叠加权重。 */
-    private fun categoryOf(name: String): String = when (name) {
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_MEDIA_LOCATION" -> "location"
-
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO" -> "camera_mic"
-
-        "android.permission.READ_CONTACTS",
-        "android.permission.WRITE_CONTACTS",
-        "android.permission.GET_ACCOUNTS" -> "contacts"
-
-        "android.permission.READ_SMS",
-        "android.permission.RECEIVE_SMS",
-        "android.permission.SEND_SMS",
-        "android.permission.READ_CALL_LOG",
-        "android.permission.WRITE_CALL_LOG",
-        "android.permission.READ_PHONE_STATE",
-        "android.permission.READ_PHONE_NUMBERS" -> "messages"
-
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.MANAGE_EXTERNAL_STORAGE",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR" -> "files"
-
-        "android.permission.WRITE_SETTINGS",
-        "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.REQUEST_INSTALL_PACKAGES",
-        "android.permission.REQUEST_DELETE_PACKAGES",
-        "android.permission.QUERY_ALL_PACKAGES",
-        "android.permission.PACKAGE_USAGE_STATS",
-        "android.permission.POST_NOTIFICATIONS" -> "system"
-
-        "android.permission.BODY_SENSORS",
-        "android.permission.ACTIVITY_RECOGNITION" -> "sensors"
-
-        "android.permission.NEARBY_WIFI_DEVICES",
-        "android.permission.BLUETOOTH_SCAN",
-        "android.permission.BLUETOOTH_CONNECT",
-        "android.permission.BLUETOOTH",
-        "android.permission.BLUETOOTH_ADMIN",
-        "android.permission.INTERNET",
-        "android.permission.ACCESS_NETWORK_STATE",
-        "android.permission.CHANGE_WIFI_STATE",
-        "android.permission.FOREGROUND_SERVICE" -> "network"
-
-        else -> "other"
-    }
 
     private fun permItem(pm: PackageManager, name: String): PermItem? {
         PERM_META[name]?.let { (label, weight) ->
@@ -501,16 +444,8 @@ object Repo {
 
             val specials = buildSpecials(ctx, pkg, ai.uid, listeners, a11y, admins, overlay, power)
 
-            // 同一类别的权限不直接相加：取最重的一条，其余按 30% 计入，
-            // 再把各类得分相加，最后用饱和曲线压到 0–97，避免"权限多就必然 100 分"。
-            var raw = perms.groupBy { categoryOf(it.name) }
-                .values
-                .sumOf { group ->
-                    val weights = group.map { it.weight }.sortedDescending()
-                    weights.first() + (weights.drop(1).sum() * 0.3)
-                } + specials.sumOf { it.weight }
-            if (system) raw *= 0.85
-            val risk = (100.0 * (1.0 - exp(-raw / 80.0))).roundToInt().coerceIn(0, 97)
+            // 算分只在 RiskModel 里做：详情页要把同一套拆分原样展示出来解释分数。
+            val risk = RiskModel.score(RiskModel.raw(perms, specials, system))
 
             val size = try {
                 File(ai.sourceDir).length()
@@ -562,13 +497,7 @@ object Repo {
                     .thenByDescending { it.apps.size }
             )
 
-        val score = if (entries.isEmpty()) {
-            100
-        } else {
-            (100 - entries.sumOf { it.risk }.toDouble() / entries.size * 1.1)
-                .roundToInt()
-                .coerceIn(15, 97)
-        }
+        val score = RiskModel.overall(entries.map { it.risk })
 
         return Snapshot(
             apps = entries,

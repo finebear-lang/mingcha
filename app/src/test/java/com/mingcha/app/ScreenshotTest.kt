@@ -11,6 +11,20 @@ import org.junit.Test
 
 class ScreenshotTest {
 
+    /** 演示数据用中文标签，这里补上对应的真权限名，归类与算分才和真机一致。 */
+    private val DEMO_PERM_NAMES = mapOf(
+        "后台位置" to "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "精确位置" to "android.permission.ACCESS_FINE_LOCATION",
+        "大致位置" to "android.permission.ACCESS_COARSE_LOCATION",
+        "麦克风" to "android.permission.RECORD_AUDIO",
+        "相机" to "android.permission.CAMERA",
+        "读取通讯录" to "android.permission.READ_CONTACTS",
+        "悬浮窗" to "android.permission.SYSTEM_ALERT_WINDOW",
+        "读取设备信息" to "android.permission.READ_PHONE_STATE",
+        "读取文件" to "android.permission.READ_EXTERNAL_STORAGE",
+        "联网" to "android.permission.INTERNET",
+    )
+
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(softButtons = false),
@@ -20,29 +34,35 @@ class ScreenshotTest {
     private fun app(
         pkg: String,
         name: String,
-        risk: Int,
         used: Long,
         net: Long,
         system: Boolean = false,
         perms: List<Pair<String, Int>> = emptyList(),
         specials: List<Pair<String, Int>> = emptyList(),
-    ) = AppEntry(
-        pkg = pkg,
-        name = name,
-        uid = 10000 + pkg.hashCode().and(0xFFFF),
-        system = system,
-        versionName = "1.2.3",
-        targetSdk = 34,
-        firstInstall = 1_700_000_000_000L,
-        lastUpdate = 1_760_000_000_000L,
-        installer = if (system) null else "com.android.vending",
-        apkBytes = 48L * 1024 * 1024,
-        perms = perms.map { PermItem(it.first, it.first, it.second, it.second >= 10) },
-        specials = specials.map { SpecialItem(it.first, it.first, it.second) },
-        risk = risk,
-        usedToday = used,
-        netToday = net,
-    )
+    ): AppEntry {
+        val permItems = perms.map {
+            PermItem(DEMO_PERM_NAMES[it.first] ?: it.first, it.first, it.second, it.second >= 10)
+        }
+        val specialItems = specials.map { SpecialItem(it.first, it.first, it.second) }
+        return AppEntry(
+            pkg = pkg,
+            name = name,
+            uid = 10000 + pkg.hashCode().and(0xFFFF),
+            system = system,
+            versionName = "1.2.3",
+            targetSdk = 34,
+            firstInstall = 1_700_000_000_000L,
+            lastUpdate = 1_760_000_000_000L,
+            installer = if (system) null else "com.android.vending",
+            apkBytes = 48L * 1024 * 1024,
+            perms = permItems,
+            specials = specialItems,
+            // 不再手写分数：和 Repo 用同一个模型算，截图里的解释才对得上
+            risk = RiskModel.score(RiskModel.raw(permItems, specialItems, system)),
+            usedToday = used,
+            netToday = net,
+        )
+    }
 
 
     /** 14 天演示数据：前几天低、中间高、最后两天回落，看起来像真实使用。 */
@@ -66,54 +86,54 @@ class ScreenshotTest {
     private val demo: Snapshot = run {
         val apps = listOf(
             app(
-                "com.ss.android.ugc.aweme", "抖音", 68, 72L * 60_000, 320L * 1024 * 1024,
+                "com.ss.android.ugc.aweme", "抖音", 72L * 60_000, 320L * 1024 * 1024,
                 perms = listOf("后台位置" to 26, "麦克风" to 12, "相机" to 10, "读取通讯录" to 10, "悬浮窗" to 12, "读取设备信息" to 6),
                 specials = listOf("通知使用权" to 15),
             ),
             app(
-                "com.xunmeng.pinduoduo", "拼多多", 61, 21L * 60_000, 96L * 1024 * 1024,
+                "com.xunmeng.pinduoduo", "拼多多", 21L * 60_000, 96L * 1024 * 1024,
                 perms = listOf("后台位置" to 26, "精确位置" to 12, "读取通讯录" to 10, "悬浮窗" to 12, "读取设备信息" to 6),
             ),
             app(
-                "com.taobao.taobao", "淘宝", 57, 18L * 60_000, 140L * 1024 * 1024,
+                "com.taobao.taobao", "淘宝", 18L * 60_000, 140L * 1024 * 1024,
                 perms = listOf("精确位置" to 12, "相机" to 10, "读取通讯录" to 10, "悬浮窗" to 12, "读取设备信息" to 6),
             ),
             app(
-                "com.autonavi.minimap", "高德地图", 55, 9L * 60_000, 12L * 1024 * 1024,
+                "com.autonavi.minimap", "高德地图", 9L * 60_000, 12L * 1024 * 1024,
                 perms = listOf("后台位置" to 26, "精确位置" to 12, "麦克风" to 12, "读取设备信息" to 6),
                 specials = listOf("电池优化白名单" to 6),
             ),
             app(
-                "com.eg.android.AlipayGphone", "支付宝", 52, 6L * 60_000, 8L * 1024 * 1024,
+                "com.eg.android.AlipayGphone", "支付宝", 6L * 60_000, 8L * 1024 * 1024,
                 perms = listOf("精确位置" to 12, "相机" to 10, "读取通讯录" to 10, "读取文件" to 5, "读取设备信息" to 6),
             ),
             app(
-                "com.tencent.mm", "微信", 50, 41L * 60_000, 52L * 1024 * 1024,
+                "com.tencent.mm", "微信", 41L * 60_000, 52L * 1024 * 1024,
                 perms = listOf("麦克风" to 12, "相机" to 10, "读取通讯录" to 10, "大致位置" to 6, "读取文件" to 5, "读取设备信息" to 6),
             ),
             app(
-                "com.sankuai.meituan", "美团", 49, 4L * 60_000, 20L * 1024 * 1024,
+                "com.sankuai.meituan", "美团", 4L * 60_000, 20L * 1024 * 1024,
                 perms = listOf("精确位置" to 12, "读取通讯录" to 10, "相机" to 10, "读取文件" to 5, "读取设备信息" to 6),
             ),
             app(
-                "com.xingin.xhs", "小红书", 45, 15L * 60_000, 88L * 1024 * 1024,
+                "com.xingin.xhs", "小红书", 15L * 60_000, 88L * 1024 * 1024,
                 perms = listOf("大致位置" to 6, "相机" to 10, "麦克风" to 12, "读取文件" to 5),
             ),
             app(
-                "tv.danmaku.bili", "哔哩哔哩", 38, 26L * 60_000, 210L * 1024 * 1024,
+                "tv.danmaku.bili", "哔哩哔哩", 26L * 60_000, 210L * 1024 * 1024,
                 perms = listOf("相机" to 10, "麦克风" to 12, "读取文件" to 5),
             ),
             app(
-                "com.sohu.inputmethod.sogou", "搜狗输入法", 34, 0L, 2L * 1024 * 1024,
+                "com.sohu.inputmethod.sogou", "搜狗输入法", 0L, 2L * 1024 * 1024,
                 perms = listOf("读取通讯录" to 10, "麦克风" to 12, "读取文件" to 5),
                 specials = listOf("通知使用权" to 15),
             ),
             app(
-                "com.android.updater", "系统更新", 20, 0L, 0L, system = true,
+                "com.android.updater", "系统更新", 0L, 0L, system = true,
                 perms = listOf("读取设备信息" to 6, "联网" to 2),
             ),
             app(
-                "com.miui.gallery", "相册", 10, 3L * 60_000, 0L, system = true,
+                "com.miui.gallery", "相册", 3L * 60_000, 0L, system = true,
                 perms = listOf("读取文件" to 5),
             ),
         ).sortedByDescending { it.risk }
@@ -132,15 +152,15 @@ class ScreenshotTest {
             hasUsageAccess = true,
             totalUsage = 3L * 3600_000 + 12L * 60_000,
             totalNet = 980L * 1024 * 1024,
-            score = 69,
+            score = RiskModel.overall(apps.map { it.risk }),
             history = demoHistory,
             generatedAt = 1_764_000_000_000L,
         )
     }
 
-    private fun shot(block: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shot(light: Boolean = false, block: @androidx.compose.runtime.Composable () -> Unit) {
         paparazzi.snapshot {
-            MingChaTheme {
+            MingChaTheme(darkTheme = !light) {
                 Box(Modifier.fillMaxSize().background(MC.Bg)) { block() }
             }
         }
@@ -158,7 +178,7 @@ class ScreenshotTest {
 
     @Test
     fun detailNoAccess() = shot {
-        DetailScreen(demoNoAccess.apps.first(), emptyList(), false, {}) {}
+        DetailScreen(demoNoAccess.apps.first(), emptyList(), false, {}, {})
     }
 
     @Test
@@ -173,7 +193,7 @@ class ScreenshotTest {
 
     @Test
     fun detail() = shot {
-        DetailScreen(demo.apps.first(), demoHistory, true, {}) {}
+        DetailScreen(demo.apps.first(), demoHistory, true, {}, {})
     }
 
     @Test
@@ -184,5 +204,27 @@ class ScreenshotTest {
     @Test
     fun about() = shot {
         AboutScreen(demo, "1.2.0")
+    }
+
+    // 浅色主题：同一份数据、同一套布局，只换配色。用来盯对比度和漏改的深色硬编码。
+    @Test
+    fun homeLight() = shot(light = true) {
+        HomeScreen(demo, false, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun detailLight() = shot(light = true) {
+        DetailScreen(demo.apps.first(), demoHistory, true, {}, {})
+    }
+
+    @Test
+    fun aboutLight() = shot(light = true) {
+        AboutScreen(demo, "1.2.0")
+    }
+
+    // 分数拆解默认收起，截图时显式展开，才能回归到这部分
+    @Test
+    fun detailBreakdown() = shot {
+        DetailScreen(demo.apps.first(), demoHistory, true, {}, {}, initialShowMath = true)
     }
 }

@@ -27,6 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +62,7 @@ fun HomeScreen(
     }
 
     val today = SimpleDateFormat("M 月 d 日 EEEE", Locale.CHINA).format(Date())
+    var showExplain by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -95,7 +100,7 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(26.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(MC.Surface, Color(0xFF191332)),
+                            listOf(MC.Surface, MC.Glow),
                         )
                     )
                     .padding(16.dp),
@@ -121,6 +126,17 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MC.Dim,
                         )
+                        ExplainButton(expanded = showExplain, onClick = { showExplain = !showExplain })
+                        if (showExplain) {
+                            Text(
+                                "每个应用先按权限算 0–97 的风险分：同一类权限只取最重的一条，其余按 30% 计入，" +
+                                    "再经饱和曲线压缩，系统应用整体 ×0.85。" +
+                                    "全机体检分 = 100 − 平均风险 × 1.1，最低 15。" +
+                                    "点开任意应用，能看到它自己的分数拆解。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MC.Dim,
+                            )
+                        }
                     }
                 }
             }
@@ -349,7 +365,7 @@ private fun TrendRow(
     value: String,
     delta: String?,
     values: List<Long>,
-    color: androidx.compose.ui.graphics.Color,
+    color: Color,
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {

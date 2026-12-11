@@ -19,15 +19,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,13 +61,16 @@ fun ScoreRing(score: Int, modifier: Modifier = Modifier, size: Dp = 132.dp, stro
         animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "score",
     )
+    // Canvas 的绘制 lambda 不是 @Composable，颜色要在这之前读好。
+    val trackColor = MC.Line
+    val sweep = Brush.sweepGradient(listOf(MC.Primary, MC.Mint))
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val s = stroke.toPx()
             val inset = s / 2f
             val arcSize = Size(this.size.width - s, this.size.height - s)
             drawArc(
-                color = MC.Line,
+                color = trackColor,
                 startAngle = 135f,
                 sweepAngle = 270f,
                 useCenter = false,
@@ -70,7 +79,7 @@ fun ScoreRing(score: Int, modifier: Modifier = Modifier, size: Dp = 132.dp, stro
                 style = Stroke(width = s, cap = StrokeCap.Round),
             )
             drawArc(
-                brush = Brush.sweepGradient(listOf(MC.Primary, MC.Mint), center = center),
+                brush = sweep,
                 startAngle = 135f,
                 sweepAngle = 270f * progress,
                 useCenter = false,
@@ -115,11 +124,6 @@ fun RiskPill(level: RiskLevel, modifier: Modifier = Modifier) {
 
 private val iconCache = object : LruCache<String, ImageBitmap>(160) {}
 
-private val iconColors = listOf(
-    Color(0xFF3A2E6B), Color(0xFF1F4A44), Color(0xFF5A2E3E),
-    Color(0xFF2E3E5A), Color(0xFF4A3A1F), Color(0xFF33234A),
-)
-
 @Composable
 fun AppIcon(pkg: String, label: String? = null, size: Dp = 44.dp, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
@@ -145,6 +149,7 @@ fun AppIcon(pkg: String, label: String? = null, size: Dp = 44.dp, modifier: Modi
         if (loaded != null) iconCache.put(pkg, loaded)
         value = loaded
     }
+    val tints = MC.IconTints
     val shape = RoundedCornerShape(size * 0.26f)
     if (bmp != null) {
         Image(
@@ -158,12 +163,12 @@ fun AppIcon(pkg: String, label: String? = null, size: Dp = 44.dp, modifier: Modi
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(iconColors[((pkg.hashCode() % iconColors.size) + iconColors.size) % iconColors.size]),
+                .background(tints[((pkg.hashCode() % tints.size) + tints.size) % tints.size]),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = (label ?: pkg).take(1),
-                color = Color.White.copy(alpha = 0.85f),
+                color = MC.IconLetter,
                 fontWeight = FontWeight.Bold,
                 fontSize = (size.value * 0.36f).sp,
             )
@@ -256,5 +261,27 @@ fun BarChart(
                 cornerRadius = radius,
             )
         }
+    }
+}
+
+/** 可展开的「这笔分怎么算的」开关。 */
+@Composable
+fun ExplainButton(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+    ) {
+        Text(
+            if (expanded) "收起算分过程" else "这笔分怎么算的",
+            fontSize = 11.5.sp,
+            color = if (expanded) MC.Primary else MC.Dim,
+        )
+        Icon(
+            Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = if (expanded) MC.Primary else MC.Dim,
+            modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+        )
     }
 }

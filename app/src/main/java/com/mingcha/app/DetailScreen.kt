@@ -37,9 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,8 +52,11 @@ fun DetailScreen(
     hasUsage: Boolean,
     onGrantUsage: () -> Unit,
     onBack: () -> Unit,
+    /** 截图回归时直接展开算分过程；正常运行从收起开始。 */
+    initialShowMath: Boolean = false,
 ) {
     val ctx = LocalContext.current
+    var showMath by remember { mutableStateOf(initialShowMath) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -144,6 +147,10 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MC.Dim,
                             )
+                        }
+                        ExplainButton(expanded = showMath, onClick = { showMath = !showMath })
+                        if (showMath) {
+                            RiskBreakdown(app)
                         }
                     }
                 }
@@ -268,7 +275,7 @@ fun DetailScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MC.Primary,
-                        contentColor = Color(0xFF140C33),
+                        contentColor = MC.OnPrimary,
                     ),
                 ) {
                     Text("打开系统应用信息（可撤销权限）", fontWeight = FontWeight.SemiBold)
@@ -400,4 +407,79 @@ private fun deltaText(cur: Long, prev: Long): String? {
     val pct = (cur - prev) * 100.0 / prev
     val sign = if (pct >= 0) "+" else "\u2212"
     return sign + String.format(Locale.US, "%.0f", kotlin.math.abs(pct)) + "%"
+}
+
+/**
+ * 「这笔分怎么来的」：把 RiskModel 的拆分原样摊开，不另写一套说明。
+ * 数字对不上的解释比不解释更糟，所以这里只搬运、不重算。
+ */
+@Composable
+private fun RiskBreakdown(app: AppEntry) {
+    val parts = app.riskParts
+    if (parts.isEmpty()) {
+        Text(
+            "没有申请敏感权限，也没有特殊能力，所以是 0 分。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MC.Dim,
+        )
+        return
+    }
+    Column {
+        parts.forEach { part ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(part.label, style = MaterialTheme.typography.bodySmall, color = MC.Text)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    part.detail,
+                    fontSize = 10.5.sp,
+                    color = MC.Dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    formatPoints(part.points),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(34.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+        SumRow("原始分", formatPoints(app.riskRawSum))
+        if (app.system) {
+            SumRow("系统应用 ×0.85", formatPoints(app.riskRaw))
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("饱和曲线", style = MaterialTheme.typography.bodySmall, color = MC.Text)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "100×(1−e^(−${formatPoints(app.riskRaw)}/80)) = ${app.risk}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MC.Primary,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "同一类权限只取最重的一条，其余按 30% 计入；系统预装应用整体 ×0.85；结果封顶 97。",
+            fontSize = 10.5.sp,
+            color = MC.Dim.copy(alpha = 0.85f),
+        )
+    }
+}
+
+@Composable
+private fun SumRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MC.Dim)
+        Spacer(Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodySmall, color = MC.Text)
+    }
 }

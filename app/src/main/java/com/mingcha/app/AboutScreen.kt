@@ -2,6 +2,7 @@ package com.mingcha.app
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,14 +33,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun AboutScreen(snap: Snapshot?, version: String = appVersion(LocalContext.current)) {
+fun AboutScreen(
+    snap: Snapshot?,
+    version: String = appVersion(LocalContext.current),
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeMode: (ThemeMode) -> Unit = {},
+) {
     val ctx = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
 
@@ -57,7 +63,7 @@ fun AboutScreen(snap: Snapshot?, version: String = appVersion(LocalContext.curre
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(MC.Surface, Color(0xFF1B1338))))
+                .background(Brush.linearGradient(listOf(MC.Surface, MC.Glow)))
                 .padding(18.dp),
         ) {
             Column {
@@ -95,6 +101,47 @@ fun AboutScreen(snap: Snapshot?, version: String = appVersion(LocalContext.curre
                         color = if (snap?.hasUsageAccess == true) MC.Mint else MC.Amber,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SectionHeader("外观")
+        Spacer(Modifier.height(8.dp))
+        CardBox {
+            Column {
+                Text(
+                    "默认跟随系统的深色设置；也可以单独钉住，不影响其他设置。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Dim,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        val selected = mode == themeMode
+                        // 视觉上小药丸，可点区域补到 48dp
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .clickable { onThemeMode(mode) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) MC.Primary.copy(alpha = 0.16f) else MC.Surface2)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    mode.label,
+                                    fontSize = 12.sp,
+                                    color = if (selected) MC.Primary else MC.Dim,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -60,8 +60,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MingChaTheme {
-                MingChaApp()
+            val ctx = LocalContext.current
+            var mode by remember { mutableStateOf(ThemePref.read(ctx)) }
+            val dark = when (mode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+            MingChaTheme(darkTheme = dark) {
+                MingChaApp(
+                    themeMode = mode,
+                    onThemeMode = {
+                        mode = it
+                        ThemePref.write(ctx, it)
+                    },
+                )
             }
         }
     }
@@ -76,7 +89,10 @@ sealed interface Dest {
 }
 
 @Composable
-fun MingChaApp() {
+fun MingChaApp(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeMode: (ThemeMode) -> Unit = {},
+) {
     val ctx = LocalContext.current
     var dest by remember { mutableStateOf<Dest>(Dest.Home) }
     var snap by remember { mutableStateOf<Snapshot?>(null) }
@@ -158,7 +174,11 @@ fun MingChaApp() {
 
                 Dest.Perms -> PermsScreen(snap = snap)
 
-                Dest.About -> AboutScreen(snap = snap)
+                Dest.About -> AboutScreen(
+                    snap = snap,
+                    themeMode = themeMode,
+                    onThemeMode = onThemeMode,
+                )
 
                 is Dest.Detail -> {
                     val app = snap?.apps?.firstOrNull { it.pkg == d.pkg }
@@ -194,7 +214,7 @@ private fun BottomBar(current: Dest, onSelect: (Dest) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0B0B11))
+            .background(MC.Bar)
             .navigationBarsPadding()
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
