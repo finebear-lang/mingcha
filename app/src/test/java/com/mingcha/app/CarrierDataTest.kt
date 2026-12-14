@@ -46,6 +46,31 @@ class CarrierDataTest {
     }
 
     @Test
+    fun `卸载说明覆盖已知包名，小米组件只能靠域名`() {
+        val cmcc = entry("cmcc-regservice")
+        assertEquals(2, cmcc.removals.size)
+        assertTrue(cmcc.removals.any { it.command.contains("com.miui.dmregservice") })
+        assertTrue(cmcc.removals.any { it.command.contains("com.coloros.regservice") })
+
+        val mi = entry("mi-security")
+        assertTrue(mi.removals.isEmpty())
+        assertTrue(mi.removalNotes.isNotEmpty())
+
+        for (e in dataset.entries) {
+            assertTrue("${e.id} 既没有卸载办法也没有注意事项", e.removals.isNotEmpty() || e.removalNotes.isNotEmpty())
+            for (r in e.removals) {
+                assertTrue("${e.id} 卸载条目标签为空", r.label.isNotBlank())
+                assertTrue("${e.id} 命令为空", r.command.isNotBlank())
+                assertTrue("${e.id} 缺少恢复命令", r.restore.isNotBlank())
+                assertTrue(
+                    "${e.id} 的命令包名不在数据里：${r.command}",
+                    e.packages.any { pkg -> r.command.contains(pkg) },
+                )
+            }
+        }
+    }
+
+    @Test
     fun `每条事实都有公开出处，采集字段和条件不为空`() {
         for (e in dataset.entries) {
             assertTrue("${e.id} 缺出处", e.sources.isNotEmpty())

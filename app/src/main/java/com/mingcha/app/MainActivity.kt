@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -85,6 +86,7 @@ sealed interface Dest {
     data object Home : Dest
     data object Apps : Dest
     data object Perms : Dest
+    data object Carrier : Dest
     data object About : Dest
     data class Detail(val pkg: String) : Dest
 }
@@ -96,6 +98,7 @@ fun MingChaApp(
 ) {
     val ctx = LocalContext.current
     var dest by remember { mutableStateOf<Dest>(Dest.Home) }
+    var detailOrigin by remember { mutableStateOf<Dest>(Dest.Apps) }
     var snap by remember { mutableStateOf<Snapshot?>(null) }
     var loading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
@@ -147,13 +150,11 @@ fun MingChaApp(
     }
 
     BackHandler(enabled = dest !is Dest.Home) {
-        dest = when (dest) {
-            is Dest.Detail -> Dest.Apps
-            else -> Dest.Home
-        }
+        dest = if (dest is Dest.Detail) detailOrigin else Dest.Home
     }
 
-    val topLevel = dest is Dest.Home || dest is Dest.Apps || dest is Dest.Perms || dest is Dest.About
+    val topLevel = dest is Dest.Home || dest is Dest.Apps || dest is Dest.Perms ||
+        dest is Dest.Carrier || dest is Dest.About
 
     Scaffold(
         containerColor = MC.Bg,
@@ -177,7 +178,10 @@ fun MingChaApp(
                     onRefresh = refresh,
                     onOpenApps = { dest = Dest.Apps },
                     onOpenPerms = { dest = Dest.Perms },
-                    onOpenApp = { pkg -> dest = Dest.Detail(pkg) },
+                    onOpenApp = { pkg ->
+                        detailOrigin = Dest.Home
+                        dest = Dest.Detail(pkg)
+                    },
                     onGrantUsage = {
                         try {
                             ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -191,10 +195,16 @@ fun MingChaApp(
                 )
 
                 Dest.Apps -> AppsScreen(snap = snap, loading = loading) { pkg ->
+                    detailOrigin = Dest.Apps
                     dest = Dest.Detail(pkg)
                 }
 
                 Dest.Perms -> PermsScreen(snap = snap)
+
+                Dest.Carrier -> CarrierScreen(snap = snap) { pkg ->
+                    detailOrigin = Dest.Carrier
+                    dest = Dest.Detail(pkg)
+                }
 
                 Dest.About -> AboutScreen(
                     snap = snap,
@@ -205,7 +215,7 @@ fun MingChaApp(
                 is Dest.Detail -> {
                     val app = snap?.apps?.firstOrNull { it.pkg == d.pkg }
                     if (app == null) {
-                        LaunchedEffect(d.pkg) { dest = Dest.Apps }
+                        LaunchedEffect(d.pkg) { dest = detailOrigin }
                     } else {
                         val series by produceState(initialValue = emptyList<DayPoint>(), app.pkg) {
                             value = withContext(Dispatchers.IO) { Repo.appSeries(ctx, app.pkg) }
@@ -221,7 +231,7 @@ fun MingChaApp(
                                     } catch (e: Exception) {
                                     }
                                 },
-                                onBack = { dest = Dest.Apps },
+                                onBack = { dest = detailOrigin },
                             )
                         }
                     }
@@ -244,6 +254,7 @@ private fun BottomBar(current: Dest, onSelect: (Dest) -> Unit) {
         NavItem(Icons.Filled.Home, "首页", current is Dest.Home) { onSelect(Dest.Home) }
         NavItem(Icons.Filled.List, "应用", current is Dest.Apps) { onSelect(Dest.Apps) }
         NavItem(Icons.Filled.Lock, "权限", current is Dest.Perms) { onSelect(Dest.Perms) }
+        NavItem(Icons.Filled.Warning, "上报", current is Dest.Carrier) { onSelect(Dest.Carrier) }
         NavItem(Icons.Filled.Info, "关于", current is Dest.About) { onSelect(Dest.About) }
     }
 }

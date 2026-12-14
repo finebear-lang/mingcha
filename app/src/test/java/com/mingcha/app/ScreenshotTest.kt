@@ -178,6 +178,7 @@ class ScreenshotTest {
             score = RiskModel.overall(apps.map { it.risk }),
             history = demoHistory,
             generatedAt = 1_764_000_000_000L,
+            carrierComponents = carrierComponents,
         )
     }
 
@@ -228,6 +229,16 @@ class ScreenshotTest {
             {},
             {},
         )
+    }
+
+    @Test
+    fun carrier() = shot {
+        CarrierScreen(demo) {}
+    }
+
+    @Test
+    fun carrierLight() = shot(light = true) {
+        CarrierScreen(demo) {}
     }
 
     @Test

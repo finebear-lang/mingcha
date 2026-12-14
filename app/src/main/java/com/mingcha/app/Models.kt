@@ -82,6 +82,8 @@ data class Snapshot(
     val generatedAt: Long,
     /** 还没有 APK 扫描结果的应用数；0 表示扫完了。 */
     val carrierPending: Int = 0,
+    /** 内置的上报组件事实表；新专栏用它展示「已发现 / 未发现」。 */
+    val carrierComponents: List<CarrierComponent> = emptyList(),
 ) {
     val highRisk: Int get() = apps.count { it.risk >= 60 }
 }

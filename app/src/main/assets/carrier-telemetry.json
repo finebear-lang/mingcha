@@ -60,6 +60,24 @@
           "url": "https://bufanche.com/guides/oppo-coloros16-system/",
           "date": "2026-11-16"
         }
+      ],
+      "removals": [
+        {
+          "label": "小米 / 红米：按当前用户卸载",
+          "command": "adb shell pm uninstall -k --user 0 com.miui.dmregservice",
+          "restore": "adb shell cmd package install-existing com.miui.dmregservice"
+        },
+        {
+          "label": "OPPO / 一加 / realme：停用",
+          "command": "adb shell pm disable-user --user 0 com.coloros.regservice",
+          "restore": "adb shell pm enable com.coloros.regservice"
+        }
+      ],
+      "removalNotes": [
+        "小米 / 红米实测不能 disable-user（会报 Cannot disable system packages）；按当前用户卸载更可行。",
+        "停用 RegService 后，APN 和 VoLTE 可能需要手工重配；出问题先用恢复命令装回来。",
+        "恢复出厂设置后会重新出现。",
+        "也可以在路由器或 DNS 上屏蔽上报地址（见「上报地址」）。"
       ]
     },
     {
@@ -106,6 +124,23 @@
           "url": "https://bufanche.com/guides/cmcc-regservice/",
           "date": "2026-11-19"
         }
+      ],
+      "removals": [
+        {
+          "label": "按当前用户卸载（可试）",
+          "command": "adb shell pm uninstall -k --user 0 com.oppo.ctautoregist",
+          "restore": "adb shell cmd package install-existing com.oppo.ctautoregist"
+        },
+        {
+          "label": "或停用（可试）",
+          "command": "adb shell pm disable-user --user 0 com.oppo.ctautoregist",
+          "restore": "adb shell pm enable com.oppo.ctautoregist"
+        }
+      ],
+      "removalNotes": [
+        "公开资料没有给出这个组件的卸载实测；这两条是 Android 常用做法，系统可能拒绝。",
+        "先记下恢复命令，再操作；停用后注意通话、上网和 VoLTE。",
+        "恢复出厂设置后会重新出现。"
       ]
     },
     {
@@ -146,6 +181,18 @@
           "url": "https://bufanche.com/guides/oppo-coloros16-system/",
           "date": "2026-11-16"
         }
+      ],
+      "removals": [
+        {
+          "label": "按当前用户卸载",
+          "command": "adb shell pm uninstall -k --user 0 com.mobiletools.systemhelper",
+          "restore": "adb shell cmd package install-existing com.mobiletools.systemhelper"
+        }
+      ],
+      "removalNotes": [
+        "有精简清单提示它和双卡有关；删除前确认两张卡都能正常打电话、上网。",
+        "恢复出厂设置后会重新出现。",
+        "也可以在路由器或 DNS 上屏蔽 dm.wo.com.cn。"
       ]
     },
     {
@@ -179,6 +226,12 @@
           "url": "https://bufanche.com/guides/unicom-systemhelper/",
           "date": "2026-11-19"
         }
+      ],
+      "removals": [],
+      "removalNotes": [
+        "公开资料没有给出这个组件的包名，无法提供按包名的卸载 / 停用命令；公开资料说没有 root 卸不掉。",
+        "可屏蔽它上报的域名 fraud-detection.engine.miui.com、flash.sec.miui.com；系统应用信息里如果「强行停止 / 停用」可点，也可以试。",
+        "APK 扫描命中只是说明某个安装包里出现了这些域名，不能直接断定就是它；先看应用详情。"
       ]
     }
   ]

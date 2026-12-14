@@ -513,6 +513,7 @@ object Repo {
             history = history,
             generatedAt = now,
             carrierPending = carrierPending,
+            carrierComponents = carrierComponents,
         )
     }
 

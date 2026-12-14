@@ -19,6 +19,7 @@ A **read-only** Android app behaviour inspector. No root, no computer, no ADB. I
 | Apps | Search, sort by risk / usage today / name; each row shows a risk level and a permission summary |
 | App detail | Risk bar with an **expandable breakdown (where every point comes from)**, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, **a facts card for known reporting components (shown when the package name matches or the APK contains a known address, with collection fields and sources)**, shortcut to the system app-info page |
 | Permissions | Grouped by permission: how many apps hold each one, tap to see the list |
+| Reporting | Whether the known carrier / system reporting components are present on this phone, split into package-name hits and APK-content hits (including the app that matched); uninstall / disable commands (PC + ADB required), addresses to block and caveats; read-only, it never executes them |
 | About | The three rules, current status (including APK content scan progress), **appearance (follow system / dark / light)**, JSON export via the system share sheet |
 
 ## Risk model
@@ -41,12 +42,14 @@ Privacy score = `100 - average risk × 1.1`, clamped to 15–97.
 
 Since 1.5.0 the app ships a small facts table of known reporting components (`app/src/main/assets/carrier-telemetry.json`, 4 entries). It stores only factual fields — package names, domains, IPs, collected fields, conditions and sources — with descriptions written independently and no article text copied. Scope and maintenance are in [docs/carrier-telemetry.md](docs/carrier-telemetry.md).
 
+Since 1.6.0 the bottom bar has a dedicated "Reporting" tab. It summarises each component on this phone, and for components that matched it shows uninstall / disable and restore commands (ADB), the domains / IPs to block, and side-effect notes. The commands are for copying only; the app never runs them, and the system-settings uninstall / disable switch is still the user's own action.
+
 Detection has two layers:
 
 - **Package-name match** against installed apps (China Mobile RegService, China Telecom CTAutoRegist, China Unicom SystemHelper).
 - **Static APK scan**: the installer archive is opened read-only and `classes*.dex`, `resources.arsc` and text resources are searched for known domains, IPs and code packages. Results are cached locally and invalidated by the app's update time; scanning runs in background batches and does not block the app list.
 
-The detail screen shows the match evidence, reporting addresses, collected fields, conditions, frequency, transport, notes and sources. **No hit does not prove absence** (strings in `.so`, or encrypted/obfuscated strings, are not scanned), and a hit does not prove anything was uploaded. This still requires no `INTERNET`.
+The detail screen shows the match evidence, reporting addresses, collected fields, conditions, frequency, transport, notes and sources; the Reporting tab rolls this up by component and also lists components that were not hit. **No hit does not prove absence** (strings in `.so`, or encrypted/obfuscated strings, are not scanned), and a hit does not prove anything was uploaded. This still requires no `INTERNET`.
 
 ## Screenshots
 
@@ -57,7 +60,9 @@ Rendered from the real Compose code with Paparazzi + layoutlib — not mockups. 
 | ![Home](dist/screenshots/01-首页.png) | ![Apps](dist/screenshots/02-应用清单.png) |
 | ![App detail](dist/screenshots/03-应用详情.png) | ![Permissions](dist/screenshots/04-权限总览.png) |
 | ![Light theme](dist/screenshots/06-浅色首页.png) | ![Score breakdown](dist/screenshots/07-算分过程.png) |
-| ![上报组件](dist/screenshots/08-上报组件.png) | |
+| ![上报组件](dist/screenshots/08-上报组件.png) | ![Reporting tab](dist/screenshots/09-上报专栏.png) |
+
+Real-device screenshots: [1.5.0 facts card](dist/screenshots/device-1.5.0-regservice.png) · [1.5.0 breakdown](dist/screenshots/device-1.5.0-breakdown.png) · [1.6.0 Reporting tab](dist/screenshots/device-1.6.0-reporting.png) · [1.6.0 handling guidance](dist/screenshots/device-1.6.0-reporting-guide.png)
 
 ## Permissions
 
@@ -149,6 +154,7 @@ app/src/main/java/com/mingcha/app/
 ├── Repo.kt           read-only data layer: permissions, special access, usage, traffic
 ├── Carrier.kt        reporting-component facts table, parsing and matching
 ├── CarrierScanner.kt static APK string scan and its local cache
+├── CarrierScreen.kt  reporting-component tab and handling guidance
 ├── Models.kt         AppEntry / Snapshot and friends
 ├── HomeScreen.kt     home
 ├── AppsScreen.kt     app list
@@ -187,20 +193,22 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 - Traffic figures come from `NetworkStatsManager`; some ROMs restrict the mobile query without a SIM, in which case it is skipped silently.
 - The risk score is a heuristic for ordering, not a verdict: it only answers "who should I look at first".
 - History comes from the system's daily aggregates: it is lost when you change device, clear data or reinstall, and there is no cloud sync. Some ROMs drop days; the UI does not pretend otherwise.
+- The Reporting tab only gives handling guidance: the app does not request permissions to uninstall apps, change DNS or change system settings, and will never do it for you. ADB commands need a computer, and whether disable / uninstall works depends on the model and ROM.
 - `QUERY_ALL_PACKAGES` is a sensitive permission for Google Play. This build is meant for sideloading, personal use or F-Droid, not for a Play listing.
 
 ## Verified / not verified
 
-**Verified on a real device:** installed and run on a Xiaomi M332BF (Android 17, API 37); went through Home, Apps, Detail and Permissions; checked both the granted and revoked states, the 14-day backfill, the time/traffic toggle and history rebuild. Numbers match the system's usage events (6 h 14 min today).
+**Verified on a real device:** installed and run on a Xiaomi M332BF (Android 17, API 37); went through Home, Apps, Detail and Permissions; checked both the granted and revoked states, the 14-day backfill, the time/traffic toggle and history rebuild, and the numbers match the system's usage events. 1.5.0 verified RegService package-name detection, the facts card and the "reporting component 25" risk part on the same phone; the APK content scan finished for 454 apps (about 5 minutes). 1.6.0 verified the new Reporting tab: four components hit (two by package name, two only by addresses inside APKs), with uninstall / disable commands, blocking addresses and the general guidance rendered correctly.
 
 **Verified in the build:** Gradle build, R8, APK signature, exactly two permissions with no `INTERNET`, screenshot tests, CI.
 
-**Not verified:** how other vendors' ROMs aggregate usage (Huawei / OPPO / Samsung may bucket differently), Android 8–10 devices, 90-day rolling performance, and the time/heat cost of a full APK scan on a real phone.
+**Not verified:** how other vendors' ROMs aggregate usage (Huawei / OPPO / Samsung may bucket differently), Android 8–10 devices, 90-day rolling performance, and the time/heat cost of a full APK scan on other devices.
 
 ## Changelog
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-14 | **1.6.0** | New "Reporting" tab in the bottom bar: per-component package-name hits, APK-content hits and misses; uninstall / disable / restore commands, domains and IPs to block, and caveats; read-only, it never executes them |
 | 2026-12-14 | **1.5.0** | Known reporting-component detection: four documented carrier/system components, package-name matching plus static APK scanning for domains / IPs / code packages, a facts card with collection fields and sources, and a new risk-score item "reporting component / address trace" |
 | 2026-12-11 | **1.4.0** | Light theme (follow system / dark / light); score breakdown expandable on Home and Detail, with a single `RiskModel` implementation |
 | 2026-12-11 | **1.3.0** | Design review: unified the "screen time" wording; touch targets raised to 48dp (visuals unchanged); added [design notes](docs/design.md) |

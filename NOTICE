@@ -18,7 +18,8 @@ Copyright 2026 MingCha
 完整的 Apache License 2.0 文本见同目录的 LICENSE 文件。
 
 本应用内置的上报组件事实数据（app/src/main/assets/carrier-telemetry.json）只收录事实性信息
-（包名、域名、IP、采集字段、触发条件），说明文字由明察自行撰写，不转载来源文章。
+（包名、域名、IP、采集字段、触发条件）和处置办法（出自公开资料或 Android 通用做法），
+说明文字由明察自行撰写，不转载来源文章。明察只展示处置办法，不执行卸载、停用或改 DNS。
 公开出处：
 
 - 不翻车《中国移动 RegService 是什么？》 https://bufanche.com/guides/cmcc-regservice/

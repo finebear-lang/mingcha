@@ -12,10 +12,17 @@ data class CarrierSource(
     val date: String,
 )
 
+/** 已知组件的一条卸载 / 停用办法；命令是给用户看的，明察不执行。 */
+data class CarrierRemoval(
+    val label: String,
+    val command: String,
+    val restore: String,
+)
+
 /**
  * 一个已知的上报组件（运营商终端管理 / 系统反诈）。
  *
- * 只放事实：包名、域名、IP、采集字段、触发条件和出处。
+ * 放事实：包名、域名、IP、采集字段、触发条件和出处。
  * 加分类、下结论留给界面，数据层不替用户判断。
  */
 data class CarrierComponent(
@@ -34,6 +41,10 @@ data class CarrierComponent(
     val remoteControl: String,
     val notes: List<String>,
     val sources: List<CarrierSource>,
+    /** 公开资料里记录过的卸载 / 停用办法，按机型分条。 */
+    val removals: List<CarrierRemoval> = emptyList(),
+    /** 卸载 / 停用要注意的事；没有可执行办法时也要在这里说清楚。 */
+    val removalNotes: List<String> = emptyList(),
 ) {
     /** APK 里扫到的字符串是否属于这个组件（域名允许子域）。 */
     fun matchesMarker(marker: String): Boolean {
@@ -108,6 +119,14 @@ object CarrierTelemetry {
                             date = s.optString("date"),
                         )
                     },
+                    removals = o.optJSONArray("removals").objects().map { r ->
+                        CarrierRemoval(
+                            label = r.optString("label"),
+                            command = r.optString("command"),
+                            restore = r.optString("restore"),
+                        )
+                    },
+                    removalNotes = o.optJSONArray("removalNotes").strings(),
                 )
             )
         }
