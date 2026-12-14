@@ -283,6 +283,10 @@ fun AppRow(app: AppEntry, onClick: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     Text("系统", fontSize = 10.sp, color = MC.Dim)
                 }
+                app.carrierBadge?.let { badge ->
+                    Spacer(Modifier.width(6.dp))
+                    Text(badge, fontSize = 10.sp, color = MC.Amber)
+                }
             }
             Spacer(Modifier.height(2.dp))
             Text(

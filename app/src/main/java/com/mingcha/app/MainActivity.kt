@@ -52,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -98,15 +99,36 @@ fun MingChaApp(
     var snap by remember { mutableStateOf<Snapshot?>(null) }
     var loading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
+    var refreshJob by remember { mutableStateOf<Job?>(null) }
 
+    // 先出主快照，再按批扫 APK 里的上报地址；每批扫完刷新一次，扫完才收工。
     val refresh: () -> Unit = {
-        scope.launch {
-            loading = true
-            val result = withContext(Dispatchers.IO) {
-                runCatching { Repo.load(ctx) }.getOrNull()
+        if (refreshJob?.isActive != true) {
+            refreshJob = scope.launch {
+                loading = true
+                try {
+                    var current = withContext(Dispatchers.IO) {
+                        runCatching { Repo.load(ctx) }.getOrNull()
+                    }
+                    if (current != null) {
+                        snap = current
+                        loading = false
+                    }
+                    while (current != null && current.carrierPending > 0) {
+                        val scanned = withContext(Dispatchers.IO) {
+                            runCatching { Repo.scanCarrierBatch(ctx) }.getOrDefault(0)
+                        }
+                        if (scanned <= 0) break
+                        val next = withContext(Dispatchers.IO) {
+                            runCatching { Repo.load(ctx) }.getOrNull()
+                        } ?: break
+                        snap = next
+                        current = next
+                    }
+                } finally {
+                    loading = false
+                }
             }
-            if (result != null) snap = result
-            loading = false
         }
     }
 

@@ -156,6 +156,10 @@ fun DetailScreen(
                 }
             }
 
+            if (app.carrierHits.isNotEmpty() || app.carrierScanPending) {
+                item { CarrierCard(app) }
+            }
+
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(
@@ -480,6 +484,97 @@ private fun SumRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MC.Dim)
         Spacer(Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodySmall, color = MC.Text)
+    }
+}
+
+/** 已知上报组件的事实卡：只列公开事实与出处，不替用户下结论。 */
+@Composable
+private fun CarrierCard(app: AppEntry) {
+    CardBox {
+        Column {
+            SectionHeader("上报组件", trailing = if (app.carrierScanPending) "APK 扫描中" else "已公开事实")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "命中只说明本机存在该组件，或安装包里出现相关字符串，不等于已确认上传。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MC.Dim,
+            )
+            if (app.carrierHits.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "APK 内容还在扫描，扫到后会显示在这里。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MC.Amber,
+                )
+            }
+            app.carrierHits.forEach { hit ->
+                CarrierHitBlock(hit, app.pkg)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarrierHitBlock(hit: CarrierHit, appPkg: String) {
+    val c = hit.component
+    Column(Modifier.padding(top = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${c.vendor} · ${c.name}",
+                style = MaterialTheme.typography.titleSmall,
+                color = MC.Text,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Tag(if (hit.byPackage) "包名命中" else "APK 命中")
+        }
+        if (c.summary.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(c.summary, style = MaterialTheme.typography.bodySmall, color = MC.Dim)
+        }
+
+        val basis = if (hit.byPackage) {
+            buildString {
+                append("本机包名：$appPkg")
+                if (hit.markers.isNotEmpty()) append("；APK 内另有：${hit.markers.joinToString("、")}")
+            }
+        } else {
+            "APK 内：${hit.markers.joinToString("、")}"
+        }
+        FactBlock("命中依据", basis)
+        if (c.domains.isNotEmpty() || c.ips.isNotEmpty()) {
+            val addresses = buildList {
+                if (c.domains.isNotEmpty()) add(c.domains.joinToString("、"))
+                if (c.ips.isNotEmpty()) add("IP：" + c.ips.joinToString("、"))
+            }.joinToString("\n")
+            FactBlock("上报地址", addresses)
+        }
+        FactBlock("采集内容", c.collects.joinToString("；"))
+        FactBlock("上报条件", c.conditions)
+        FactBlock("频率", c.frequency)
+        FactBlock("传输", c.transport)
+        FactBlock("远程控制", c.remoteControl)
+        FactBlock("备注", c.notes.joinToString("\n"))
+        FactBlock(
+            "出处",
+            c.sources.joinToString("\n") { s ->
+                buildString {
+                    append(s.title)
+                    if (s.date.isNotEmpty()) append("（${s.date}）")
+                    if (s.url.isNotEmpty()) append("\n").append(s.url)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun FactBlock(label: String, value: String) {
+    if (value.isBlank()) return
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(label, fontSize = 10.5.sp, color = MC.Dim)
+        Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.bodySmall, color = MC.Text)
     }
 }

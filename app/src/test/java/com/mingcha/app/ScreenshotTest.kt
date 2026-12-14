@@ -8,6 +8,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class ScreenshotTest {
 
@@ -31,6 +32,12 @@ class ScreenshotTest {
         theme = "android:Theme.Material.NoActionBar",
     )
 
+    private val carrierComponents: List<CarrierComponent> by lazy {
+        CarrierTelemetry.parse(
+            File("src/main/assets/carrier-telemetry.json").readText(Charsets.UTF_8)
+        ).entries
+    }
+
     private fun app(
         pkg: String,
         name: String,
@@ -39,6 +46,7 @@ class ScreenshotTest {
         system: Boolean = false,
         perms: List<Pair<String, Int>> = emptyList(),
         specials: List<Pair<String, Int>> = emptyList(),
+        carrierHits: List<CarrierHit> = emptyList(),
     ): AppEntry {
         val permItems = perms.map {
             PermItem(DEMO_PERM_NAMES[it.first] ?: it.first, it.first, it.second, it.second >= 10)
@@ -58,9 +66,12 @@ class ScreenshotTest {
             perms = permItems,
             specials = specialItems,
             // 不再手写分数：和 Repo 用同一个模型算，截图里的解释才对得上
-            risk = RiskModel.score(RiskModel.raw(permItems, specialItems, system)),
+            risk = RiskModel.score(
+                RiskModel.raw(permItems, specialItems, system, RiskModel.carrierPart(carrierHits))
+            ),
             usedToday = used,
             netToday = net,
+            carrierHits = carrierHits,
         )
     }
 
@@ -129,6 +140,17 @@ class ScreenshotTest {
                 specials = listOf("通知使用权" to 15),
             ),
             app(
+                "com.miui.dmregservice", "RegService", 0L, 0L, system = true,
+                perms = listOf("读取设备信息" to 6, "联网" to 2),
+                carrierHits = listOf(
+                    CarrierHit(
+                        carrierComponents.first { it.id == "cmcc-regservice" },
+                        byPackage = true,
+                        markers = emptyList(),
+                    )
+                ),
+            ),
+            app(
                 "com.android.updater", "系统更新", 0L, 0L, system = true,
                 perms = listOf("读取设备信息" to 6, "联网" to 2),
             ),
@@ -195,6 +217,17 @@ class ScreenshotTest {
     @Test
     fun detail() = shot {
         DetailScreen(demo.apps.first(), demoHistory, true, {}, {})
+    }
+
+    @Test
+    fun detailCarrier() = shot {
+        DetailScreen(
+            demo.apps.first { it.pkg == "com.miui.dmregservice" },
+            demoHistory,
+            true,
+            {},
+            {},
+        )
     }
 
     @Test

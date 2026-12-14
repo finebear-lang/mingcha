@@ -1,6 +1,7 @@
 package com.mingcha.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,6 +12,58 @@ import org.junit.Test
 class RiskModelTest {
 
     private fun perm(name: String, weight: Int) = PermItem(name, name, weight, weight >= 10)
+
+    private fun component() = CarrierComponent(
+        id = "test",
+        vendor = "测试",
+        name = "上报组件",
+        summary = "",
+        packages = listOf("com.example.reporter"),
+        codePackages = emptyList(),
+        domains = listOf("example.com"),
+        ips = emptyList(),
+        collects = emptyList(),
+        conditions = "",
+        frequency = "",
+        transport = "",
+        remoteControl = "",
+        notes = emptyList(),
+        sources = emptyList(),
+    )
+
+    @Test
+    fun `上报组件按包名计二十五分，仅 APK 痕迹计八分`() {
+        val c = component()
+        val byPackage = RiskModel.carrierPart(listOf(CarrierHit(c, true, emptyList())))
+        assertEquals(25.0, byPackage!!.points, 1e-9)
+        assertEquals("包名命中", byPackage.detail)
+
+        val byMarker = RiskModel.carrierPart(listOf(CarrierHit(c, false, listOf("example.com"))))
+        assertEquals(8.0, byMarker!!.points, 1e-9)
+        assertTrue(byMarker.detail.contains("1 个已知地址"))
+
+        assertNull(RiskModel.carrierPart(emptyList()))
+    }
+
+    @Test
+    fun `上报组件的拆解之和仍等于原始分`() {
+        val parts = RiskModel.parts(
+            listOf(perm("android.permission.CAMERA", 10)),
+            emptyList(),
+            RiskModel.carrierPart(listOf(CarrierHit(component(), true, emptyList()))),
+        )
+        assertEquals(2, parts.size)
+        assertEquals(
+            RiskModel.raw(
+                listOf(perm("android.permission.CAMERA", 10)),
+                emptyList(),
+                false,
+                RiskModel.carrierPart(listOf(CarrierHit(component(), true, emptyList()))),
+            ),
+            parts.sumOf { it.points },
+            1e-9,
+        )
+    }
 
     @Test
     fun `同一类别只取最重的一条，其余按三成计入`() {

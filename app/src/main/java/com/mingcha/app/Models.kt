@@ -31,6 +31,10 @@ data class AppEntry(
     val risk: Int,
     val usedToday: Long,
     val netToday: Long,
+    /** 命中的已知上报组件：包名命中，或 APK 内扫到相关域名 / 代码包。 */
+    val carrierHits: List<CarrierHit> = emptyList(),
+    /** APK 内容还没扫完（没有缓存）。 */
+    val carrierScanPending: Boolean = false,
 ) {
     val level: RiskLevel
         get() = when {
@@ -39,14 +43,22 @@ data class AppEntry(
             else -> RiskLevel.LOW
         }
 
+    /** 列表里用的短标记。 */
+    val carrierBadge: String?
+        get() = when {
+            carrierHits.any { it.byPackage } -> "上报组件"
+            carrierHits.isNotEmpty() -> "上报地址痕迹"
+            else -> null
+        }
+
     /** 详情页解释用：risk 拆成各项来源。算法与 Repo 共用 RiskModel，不会各算各的。 */
-    val riskParts: List<RiskPart> get() = RiskModel.parts(perms, specials)
+    val riskParts: List<RiskPart> get() = RiskModel.parts(perms, specials, RiskModel.carrierPart(carrierHits))
 
     /** 折扣前的原始分。 */
     val riskRawSum: Double get() = riskParts.sumOf { it.points }
 
     /** 打完系统应用折扣后的原始分，喂给饱和曲线的那一个。 */
-    val riskRaw: Double get() = RiskModel.raw(perms, specials, system)
+    val riskRaw: Double get() = RiskModel.raw(perms, specials, system, RiskModel.carrierPart(carrierHits))
 }
 
 enum class RiskLevel(val label: String) { HIGH("高"), MID("中"), LOW("低") }
@@ -68,6 +80,8 @@ data class Snapshot(
     val score: Int,
     val history: List<DayPoint>,
     val generatedAt: Long,
+    /** 还没有 APK 扫描结果的应用数；0 表示扫完了。 */
+    val carrierPending: Int = 0,
 ) {
     val highRisk: Int get() = apps.count { it.risk >= 60 }
 }

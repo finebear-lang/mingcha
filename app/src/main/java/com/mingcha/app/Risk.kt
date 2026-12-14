@@ -85,11 +85,21 @@ object RiskModel {
         return weights.first() + weights.drop(1).sum() * 0.3
     }
 
+    /** 包名命中已知上报组件时的加分，和「无障碍服务」同档：都是确定的身份。 */
+    const val CARRIER_PACKAGE_POINTS = 25.0
+
+    /** 只在 APK 里扫到已知地址时的加分，低于包名命中。 */
+    const val CARRIER_MARKER_POINTS = 8.0
+
     /**
      * 拆开后的每一项得分。权限按类别归并，特殊能力逐项列出（它们本来就不在权限弹窗里，
-     * 合并反而说不清是哪一项）。
+     * 合并反而说不清是哪一项）。上报组件单独一项，口径只在 carrierPart 里定义。
      */
-    fun parts(perms: List<PermItem>, specials: List<SpecialItem>): List<RiskPart> {
+    fun parts(
+        perms: List<PermItem>,
+        specials: List<SpecialItem>,
+        carrier: RiskPart? = null,
+    ): List<RiskPart> {
         val byCategory = perms.groupBy { categoryOf(it.name) }
         val permParts = byCategory.map { (category, group) ->
             val sorted = group.sortedByDescending { it.weight }
@@ -108,12 +118,28 @@ object RiskModel {
         val specialParts = specials.map {
             RiskPart(label = it.label, points = it.weight.toDouble(), detail = "特殊能力")
         }
-        return (permParts + specialParts).sortedByDescending { it.points }
+        val carrierParts = listOfNotNull(carrier)
+        return (permParts + specialParts + carrierParts).sortedByDescending { it.points }
+    }
+
+    /** 上报组件得分：包名命中 25；只在 APK 内扫到地址 8。 */
+    fun carrierPart(hits: List<CarrierHit>): RiskPart? {
+        if (hits.isEmpty()) return null
+        if (hits.any { it.byPackage }) {
+            return RiskPart("上报组件", CARRIER_PACKAGE_POINTS, "包名命中")
+        }
+        val markers = hits.flatMap { it.markers }.distinct()
+        return RiskPart("上报地址痕迹", CARRIER_MARKER_POINTS, "APK 内含 ${markers.size} 个已知地址")
     }
 
     /** 原始分：各类得分相加；系统应用整体 ×0.85（系统预装没得选）。 */
-    fun raw(perms: List<PermItem>, specials: List<SpecialItem>, system: Boolean): Double {
-        val sum = parts(perms, specials).sumOf { it.points }
+    fun raw(
+        perms: List<PermItem>,
+        specials: List<SpecialItem>,
+        system: Boolean,
+        carrier: RiskPart? = null,
+    ): Double {
+        val sum = parts(perms, specials, carrier).sumOf { it.points }
         return if (system) sum * 0.85 else sum
     }
 

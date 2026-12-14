@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "updated": "2026-12-14",
+  "licenseNote": "只收录事实性信息（包名、域名、IP、采集字段），并标注公开出处；正文表述由明察自行撰写，不转载原文。",
+  "ipNote": "IP 为 2026-11-26 本机 DNS 解析结果，运营商会变动。",
+  "disclaimer": "命中只说明本机存在该组件，或 APK 内出现相关字符串，不等于已确认上传。",
+  "entries": [
+    {
+      "id": "cmcc-regservice",
+      "vendor": "中国移动",
+      "name": "RegService（终端管理）",
+      "summary": "预装的终端管理客户端。规范要求每 7 天上报一次应用清单与使用情况；代码里有 12 个由服务器下发的采集开关，还能远程下发新代码。",
+      "packages": [
+        "com.miui.dmregservice",
+        "com.coloros.regservice"
+      ],
+      "codePackages": [
+        "cn.richinfo.dm"
+      ],
+      "domains": [
+        "fxltsbl.com",
+        "a.fxltsbl.com",
+        "b.fxltsbl.com",
+        "m.fxltsbl.com",
+        "auc.fxltsbl.com"
+      ],
+      "ips": [
+        "117.134.71.39",
+        "117.134.71.81"
+      ],
+      "collects": [
+        "每个 App 的名称、包名、打开次数、前台时长、Wi-Fi 与移动流量",
+        "手机号、IMEI、IMSI、ICCID",
+        "当前基站编号、Wi-Fi SSID 与 BSSID",
+        "周边扫描到的 Wi-Fi 列表",
+        "分时流量与路由器 MAC 地址",
+        "连接过的蓝牙设备名称、MAC 与连接记录",
+        "充电状态、整份日志文件",
+        "身份快照（手机号、IMEI、IMSI、ICCID、基站等）"
+      ],
+      "conditions": "数据卡为移动卡（IMSI 前缀 46000/46002/46004/46007/46008/46020）时才上报；国际漫游不上报；代码中未发现用户同意开关。",
+      "frequency": "心跳每天一次；应用采集间隔 604855382 毫秒（约 7 天）。",
+      "transport": "TLS 加密。",
+      "remoteControl": "12 个采集开关由服务器下发；可下载 /dynamic/patch.jar 并用 DexClassLoader 加载运行。",
+      "notes": [
+        "规范原文要求终端管理功能「不能被软件管理软件发现或卸载」，应用名不出现 DM 字样。",
+        "小米/红米位于 /product/priv-app/RegService/，与电话系统共用 android.uid.phone；OPPO/一加/realme 位于 my_stock/app/RegService，设置里看不到，需要 adb 查看。",
+        "同一套代码由彩讯（cn.richinfo.dm）开发；vivo 携带 SDK 4.0.8，OPPO ColorOS 16 带 5.0.5，小米 15 的 RegService 为 15.0.9。",
+        "第三方真机取证（acxun/hyperos-dm-report）：数据库有 447 行 App 记录；收到心跳后与 117.134.71.39:443 建立 2 条 TLS 连接，上传约 2.3 KB，内容未解密。",
+        "IP 为 2026-11-26 本机解析结果，可能变化。"
+      ],
+      "sources": [
+        {
+          "title": "不翻车：中国移动 RegService 是什么？",
+          "url": "https://bufanche.com/guides/cmcc-regservice/",
+          "date": "2026-11-19"
+        },
+        {
+          "title": "不翻车：OPPO 国行比海外版多了什么？",
+          "url": "https://bufanche.com/guides/oppo-coloros16-system/",
+          "date": "2026-11-16"
+        }
+      ]
+    },
+    {
+      "id": "cta-autoregist",
+      "vendor": "中国电信",
+      "name": "CTAutoRegist（电信自注册）",
+      "summary": "电信自注册组件，上报设备与 SIM 信息。公开资料未记录它采集 App 清单。",
+      "packages": [
+        "com.oppo.ctautoregist"
+      ],
+      "codePackages": [],
+      "domains": [
+        "zzhc.vnet.cn",
+        "typdm.tydevice.com"
+      ],
+      "ips": [
+        "114.80.36.185",
+        "106.120.143.227"
+      ],
+      "collects": [
+        "IMEI1、IMEI2、IMEI3、MEID",
+        "两张 SIM 卡的 ICCID 与卡号",
+        "所在基站、网卡地址",
+        "内存、存储、电量"
+      ],
+      "conditions": "按电话卡判断；代码中未发现用户同意开关（improve_plan、agree 等）。",
+      "frequency": "公开资料未给出。",
+      "transport": "公开资料未给出。",
+      "remoteControl": "",
+      "notes": [
+        "不上传 App 清单。",
+        "系统特权：开机自启、隐藏接口白名单。",
+        "OPPO 国行版本 16.1.5；代码中的地址为 zzhc.vnet.cn/pi 与 typdm.tydevice.com。",
+        "IP 为 2026-11-26 本机解析结果，可能变化。"
+      ],
+      "sources": [
+        {
+          "title": "不翻车：OPPO 国行比海外版多了什么？",
+          "url": "https://bufanche.com/guides/oppo-coloros16-system/",
+          "date": "2026-11-16"
+        },
+        {
+          "title": "不翻车：中国移动 RegService 是什么？",
+          "url": "https://bufanche.com/guides/cmcc-regservice/",
+          "date": "2026-11-19"
+        }
+      ]
+    },
+    {
+      "id": "cu-systemhelper",
+      "vendor": "中国联通",
+      "name": "SystemHelper（联通设备管理）",
+      "summary": "联通设备管理程序，统计已安装 App、使用时长与流量并上报；插移动卡也会注册。",
+      "packages": [
+        "com.mobiletools.systemhelper"
+      ],
+      "codePackages": [],
+      "domains": [
+        "dm.wo.com.cn"
+      ],
+      "ips": [],
+      "collects": [
+        "过去 24 小时用过的 App、已安装 App、使用时长与流量",
+        "IMEI、IMSI、ICCID",
+        "跳过包名以 com.android 开头的系统应用"
+      ],
+      "conditions": "不限联通卡；手机里的卡全为中国大陆运营商且连接 Wi-Fi 即满足网络条件；只检查 device_provisioned，未另行检查隐私同意。",
+      "frequency": "默认统计过去 24 小时。",
+      "transport": "明文 HTTP（dm.wo.com.cn:18080）。",
+      "remoteControl": "",
+      "notes": [
+        "跨品牌统一：摩托罗拉、努比亚、OPPO、一加、真我、三星、vivo、小米、中兴、TDTECH、WIKO；名单中没有华为、荣耀。",
+        "系统特权：后台清理白名单、省电不限制、隐藏接口（配置旁的 2019 年注释称应联通测试要求）。",
+        "版本示例：OPPO SystemHelper-oppo-20240717（3.0.1-20240717）、vivo 3.0.1-20251230。"
+      ],
+      "sources": [
+        {
+          "title": "不翻车：联通 SystemHelper 不只在小米",
+          "url": "https://bufanche.com/guides/unicom-systemhelper/",
+          "date": "2026-11-19"
+        },
+        {
+          "title": "不翻车：OPPO 国行比海外版多了什么？",
+          "url": "https://bufanche.com/guides/oppo-coloros16-system/",
+          "date": "2026-11-16"
+        }
+      ]
+    },
+    {
+      "id": "mi-security",
+      "vendor": "小米",
+      "name": "系统安全组件（反诈）",
+      "summary": "小米的系统安全组件，会上报第三方 App 清单，并有录屏检测流程。",
+      "packages": [],
+      "codePackages": [],
+      "domains": [
+        "fraud-detection.engine.miui.com",
+        "flash.sec.miui.com"
+      ],
+      "ips": [],
+      "collects": [
+        "第三方 App 清单：名称、包名、版本、签名摘要",
+        "录屏片段：竖屏 720×1280、24 fps、每段约 3 秒，转 Base64 后加密上传；未命中删除并间隔 2 秒继续",
+        "电话、QQ、微信语音反诈；用户反馈时上传原始录音"
+      ],
+      "conditions": "公开资料未给出该组件包名，只能按 APK 内已知域名识别；无 root 卸不掉。",
+      "frequency": "录屏循环每次约 3 秒，未命中后间隔 2 秒；启动条件未公开。",
+      "transport": "加密上传至小米云端（具体传输方式未公开）。",
+      "remoteControl": "",
+      "notes": [
+        "录屏采集属于小米系统安全组件，不是联通 SystemHelper。",
+        "公开资料没有给出包名，所以本条目没有 packages；识别依赖 APK 内域名。"
+      ],
+      "sources": [
+        {
+          "title": "不翻车：联通 SystemHelper 不只在小米",
+          "url": "https://bufanche.com/guides/unicom-systemhelper/",
+          "date": "2026-11-19"
+        }
+      ]
+    }
+  ]
+}

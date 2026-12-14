@@ -102,6 +102,20 @@ fun AboutScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                Spacer(Modifier.height(6.dp))
+                Row {
+                    Text("APK 内容扫描", color = MC.Dim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    val pending = snap?.carrierPending ?: 0
+                    Text(
+                        when {
+                            snap == null -> "—"
+                            pending > 0 -> "待扫描 $pending"
+                            else -> "已完成"
+                        },
+                        color = if (pending > 0) MC.Amber else MC.Mint,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
 

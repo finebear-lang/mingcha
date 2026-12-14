@@ -364,22 +364,10 @@ object Repo {
         val now = System.currentTimeMillis()
         val start = startOfToday()
         val hasUsage = hasUsageAccess(ctx)
+        val dataset = CarrierTelemetry.load(ctx)
+        val carrierComponents = dataset.entries
 
-        val pkgs: List<PackageInfo> = if (Build.VERSION.SDK_INT >= 33) {
-            try {
-                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
-            } catch (e: Exception) {
-                emptyList()
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            val legacy = try {
-                pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
-            } catch (e: Exception) {
-                emptyList()
-            }
-            legacy
-        }
+        val pkgs = installedPackages(pm)
 
         val listeners: Set<String> = try {
             NotificationManagerCompat.getEnabledListenerPackages(ctx)
@@ -422,6 +410,7 @@ object Repo {
         }
 
         val entries = ArrayList<AppEntry>(pkgs.size)
+        var carrierPending = 0
         for (pi in pkgs) {
             val ai = pi.applicationInfo ?: continue
             val pkg = pi.packageName
@@ -444,8 +433,21 @@ object Repo {
 
             val specials = buildSpecials(ctx, pkg, ai.uid, listeners, a11y, admins, overlay, power)
 
+            // 包名命中的组件不用再扫 APK；其余应用看缓存，没有缓存就排进后台扫描队列。
+            val byPackage = carrierComponents.filter { pkg in it.packages }
+            val scannedMarkers = if (byPackage.isEmpty()) {
+                CarrierScanStore.cached(ctx, dataset.version, pkg, pi.lastUpdateTime)
+            } else {
+                null
+            }
+            val carrierScanPending = byPackage.isEmpty() && scannedMarkers == null
+            if (carrierScanPending) carrierPending++
+            val carrierHits = CarrierMatcher.installed(pkg, scannedMarkers.orEmpty(), carrierComponents)
+
             // 算分只在 RiskModel 里做：详情页要把同一套拆分原样展示出来解释分数。
-            val risk = RiskModel.score(RiskModel.raw(perms, specials, system))
+            val risk = RiskModel.score(
+                RiskModel.raw(perms, specials, system, RiskModel.carrierPart(carrierHits))
+            )
 
             val size = try {
                 File(ai.sourceDir).length()
@@ -470,6 +472,8 @@ object Repo {
                     risk = risk,
                     usedToday = usage[pkg] ?: 0L,
                     netToday = netByUid[ai.uid] ?: 0L,
+                    carrierHits = carrierHits,
+                    carrierScanPending = carrierScanPending,
                 )
             )
         }
@@ -508,7 +512,62 @@ object Repo {
             score = score,
             history = history,
             generatedAt = now,
+            carrierPending = carrierPending,
         )
+    }
+
+    /** 已安装包列表：应用清单和后台扫描共用同一份取法。 */
+    private fun installedPackages(pm: PackageManager): List<PackageInfo> =
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                pm.getInstalledPackages(
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+                )
+            } catch (e: Exception) {
+                emptyList()
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            try {
+                pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+    /**
+     * 扫描一批 APK 里的已知上报地址，结果写本机缓存。
+     * 由界面在 IO 线程按批调用，每批扫完刷新一次；返回本批扫了几个。
+     */
+    fun scanCarrierBatch(ctx: Context, limit: Int = 16): Int {
+        val dataset = CarrierTelemetry.load(ctx)
+        val markers = CarrierScanner.markers(dataset.entries)
+        if (markers.isEmpty()) return 0
+        val pm = ctx.packageManager
+        val packages = installedPackages(pm)
+        var scanned = 0
+        for (pi in packages) {
+            val ai = pi.applicationInfo ?: continue
+            val pkg = pi.packageName
+            if (pkg == ctx.packageName) continue
+            if (dataset.entries.any { pkg in it.packages }) continue
+            if (CarrierScanStore.cached(ctx, dataset.version, pkg, pi.lastUpdateTime) != null) continue
+
+            val files = buildList {
+                ai.sourceDir?.let { add(File(it)) }
+                ai.splitSourceDirs?.forEach { add(File(it)) }
+            }.filter { it.isFile }
+            val found = try {
+                CarrierScanner.scan(files, markers)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            CarrierScanStore.put(ctx, dataset.version, pkg, pi.lastUpdateTime, found)
+            scanned++
+            if (scanned >= limit) break
+        }
+        if (scanned > 0) CarrierScanStore.flush(ctx, dataset.version)
+        return scanned
     }
 
     @Suppress("DEPRECATION")
@@ -541,6 +600,18 @@ object Repo {
                     put("netTodayBytes", a.netToday)
                     put("permissions", JSONArray(a.perms.map { it.label }))
                     put("specials", JSONArray(a.specials.map { it.label }))
+                    put("apkScanPending", a.carrierScanPending)
+                    put(
+                        "carrier",
+                        JSONArray(a.carrierHits.map { hit ->
+                            JSONObject().apply {
+                                put("vendor", hit.component.vendor)
+                                put("component", hit.component.name)
+                                put("byPackage", hit.byPackage)
+                                put("markers", JSONArray(hit.markers))
+                            }
+                        })
+                    )
                 }
             )
         }

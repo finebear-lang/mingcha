@@ -17,9 +17,9 @@ A **read-only** Android app behaviour inspector. No root, no computer, no ADB. I
 |---|---|
 | Home | Privacy score (expandable explanation of the formula), installed app count, high-risk count, foreground time and traffic today, **a 7-day trend**, the five riskiest apps, the most-requested permissions |
 | Apps | Search, sort by risk / usage today / name; each row shows a risk level and a permission summary |
-| App detail | Risk bar with an **expandable breakdown (where every point comes from)**, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, shortcut to the system app-info page |
+| App detail | Risk bar with an **expandable breakdown (where every point comes from)**, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, **a facts card for known reporting components (shown when the package name matches or the APK contains a known address, with collection fields and sources)**, shortcut to the system app-info page |
 | Permissions | Grouped by permission: how many apps hold each one, tap to see the list |
-| About | The three rules, current status, **appearance (follow system / dark / light)**, JSON export via the system share sheet |
+| About | The three rules, current status (including APK content scan progress), **appearance (follow system / dark / light)**, JSON export via the system share sheet |
 
 ## Risk model
 
@@ -27,6 +27,7 @@ Permissions are first grouped by category, so "many permissions" no longer means
 
 - Within a category, the heaviest permission counts in full and the rest at 30% (categories: location / camera & mic / contacts / messages & calls / files & media / system & overlay / sensors / network)
 - Special access (accessibility 25, device admin 25, notification listener 15, overlay 12, usage access 10, battery whitelist 6) is added separately
+- Known reporting components: package-name hit adds 25; a known address found only inside the APK adds 8
 - System apps are scaled by 0.85
 - The raw score is compressed into **0–97**: `100 × (1 − e^(−raw / 80))`
 
@@ -35,6 +36,17 @@ A heavy app with 29 permissions lands around 88–95 rather than every one pinni
 Privacy score = `100 - average risk × 1.1`, clamped to 15–97.
 
 **The number is not a black box:** on an app's detail page, "how is this score calculated?" lists the points per category, each special access separately, the raw total, the system-app discount and the saturation curve. The screen and the model share one implementation (`RiskModel`); the home screen exposes the overall formula the same way.
+
+## Reporting components
+
+Since 1.5.0 the app ships a small facts table of known reporting components (`app/src/main/assets/carrier-telemetry.json`, 4 entries). It stores only factual fields — package names, domains, IPs, collected fields, conditions and sources — with descriptions written independently and no article text copied. Scope and maintenance are in [docs/carrier-telemetry.md](docs/carrier-telemetry.md).
+
+Detection has two layers:
+
+- **Package-name match** against installed apps (China Mobile RegService, China Telecom CTAutoRegist, China Unicom SystemHelper).
+- **Static APK scan**: the installer archive is opened read-only and `classes*.dex`, `resources.arsc` and text resources are searched for known domains, IPs and code packages. Results are cached locally and invalidated by the app's update time; scanning runs in background batches and does not block the app list.
+
+The detail screen shows the match evidence, reporting addresses, collected fields, conditions, frequency, transport, notes and sources. **No hit does not prove absence** (strings in `.so`, or encrypted/obfuscated strings, are not scanned), and a hit does not prove anything was uploaded. This still requires no `INTERNET`.
 
 ## Screenshots
 
@@ -45,6 +57,7 @@ Rendered from the real Compose code with Paparazzi + layoutlib — not mockups. 
 | ![Home](dist/screenshots/01-首页.png) | ![Apps](dist/screenshots/02-应用清单.png) |
 | ![App detail](dist/screenshots/03-应用详情.png) | ![Permissions](dist/screenshots/04-权限总览.png) |
 | ![Light theme](dist/screenshots/06-浅色首页.png) | ![Score breakdown](dist/screenshots/07-算分过程.png) |
+| ![上报组件](dist/screenshots/08-上报组件.png) | |
 
 ## Permissions
 
@@ -134,6 +147,8 @@ On first launch, tap the amber banner on the home screen and grant **Usage acces
 app/src/main/java/com/mingcha/app/
 ├── MainActivity.kt   app shell and navigation
 ├── Repo.kt           read-only data layer: permissions, special access, usage, traffic
+├── Carrier.kt        reporting-component facts table, parsing and matching
+├── CarrierScanner.kt static APK string scan and its local cache
 ├── Models.kt         AppEntry / Snapshot and friends
 ├── HomeScreen.kt     home
 ├── AppsScreen.kt     app list
@@ -180,12 +195,14 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin) are Apache-2.0 as w
 
 **Verified in the build:** Gradle build, R8, APK signature, exactly two permissions with no `INTERNET`, screenshot tests, CI.
 
-**Not verified:** how other vendors' ROMs aggregate usage (Huawei / OPPO / Samsung may bucket differently), Android 8–10 devices, and 90-day rolling performance.
+**Not verified:** how other vendors' ROMs aggregate usage (Huawei / OPPO / Samsung may bucket differently), Android 8–10 devices, 90-day rolling performance, and the time/heat cost of a full APK scan on a real phone.
 
 ## Changelog
 
 | When | Version | What changed |
 |---|---|---|
+| 2026-12-14 | **1.5.0** | Known reporting-component detection: four documented carrier/system components, package-name matching plus static APK scanning for domains / IPs / code packages, a facts card with collection fields and sources, and a new risk-score item "reporting component / address trace" |
+| 2026-12-11 | **1.4.0** | Light theme (follow system / dark / light); score breakdown expandable on Home and Detail, with a single `RiskModel` implementation |
 | 2026-12-11 | **1.3.0** | Design review: unified the "screen time" wording; touch targets raised to 48dp (visuals unchanged); added [design notes](docs/design.md) |
 | 2026-12-10 | **1.2.0** | Risk scoring reworked: permissions are grouped by category then compressed, so heavy apps no longer all pin at 100; today's usage is computed from live events; a history schema bump clears and recomputes old rows |
 | 2026-12-10 | **1.1.3** | Fixed history accounting: durations were double-counted (a week could show 160 hours) and traffic backfill piled onto one day; existing rows are dropped and recomputed on upgrade |

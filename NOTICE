@@ -16,3 +16,11 @@ Copyright 2026 MingCha
   https://github.com/cashapp/paparazzi
 
 完整的 Apache License 2.0 文本见同目录的 LICENSE 文件。
+
+本应用内置的上报组件事实数据（app/src/main/assets/carrier-telemetry.json）只收录事实性信息
+（包名、域名、IP、采集字段、触发条件），说明文字由明察自行撰写，不转载来源文章。
+公开出处：
+
+- 不翻车《中国移动 RegService 是什么？》 https://bufanche.com/guides/cmcc-regservice/
+- 不翻车《OPPO 国行比海外版多了什么？》 https://bufanche.com/guides/oppo-coloros16-system/
+- 不翻车《联通 SystemHelper 不只在小米》 https://bufanche.com/guides/unicom-systemhelper/
