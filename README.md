@@ -213,7 +213,7 @@ app/src/main/java/com/mingcha/app/
 - 历史是系统统计的日聚合：换机、清除数据或重装都会丢失，不做云同步；个别 ROM 的日统计可能缺天，界面不会假装完整。
 - 清理依赖 Shizuku：每次重启手机后要重新启动 Shizuku；Android 11 以下需要电脑用 ADB 启动。未装 Shizuku 时可以点清理页的按钮安装内置 v13.6.0，但仍要你允许安装、确认安装并手动启动服务；未启动时清理按钮置灰。是否能停用 / 卸载由机型和 ROM 决定；受保护组件纯 shell 身份会被拦截，需要 Root 或 Dhizuku。
 - 「上报」页的命令仍需要电脑 ADB；「清理」页走 Shizuku，不需要电脑（Android 11+）。
-- `QUERY_ALL_PACKAGES` 是 Google Play 的敏感权限，这个包适合侧载 / 自用 / 上 F-Droid，不适合直接上架。
+- `QUERY_ALL_PACKAGES` 是 Google Play 的敏感权限，这个包适合侧载 / 自用，不适合直接上架；由于内置了 Shizuku APK，F-Droid 收录前还需要额外确认其分发政策。
 
 ## 已验证 / 未验证
 

@@ -214,7 +214,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin / Shizuku) and their
 - History comes from the system's daily aggregates: it is lost when you change device, clear data or reinstall, and there is no cloud sync. Some ROMs drop days; the UI does not pretend otherwise.
 - Cleaning needs Shizuku: it must be restarted after every reboot, and on Android 10 or lower it needs a computer to start via ADB. If Shizuku is not installed, the Cleanup tab can install the bundled v13.6.0, but you still have to allow and confirm the install and start the service yourself; without it the cleanup buttons are disabled. Whether disable / uninstall works depends on the model and ROM; ROM-protected components are blocked under plain shell identity and need root or Dhizuku.
 - Commands on the Reporting tab still need a computer and ADB; the Cleanup tab uses Shizuku and needs no computer on Android 11+.
-- `QUERY_ALL_PACKAGES` is a sensitive permission for Google Play. This build is meant for sideloading, personal use or F-Droid, not for a Play listing.
+- `QUERY_ALL_PACKAGES` is a sensitive permission for Google Play. This build is meant for sideloading and personal use, not for a Play listing; because it bundles the Shizuku APK, F-Droid inclusion needs an extra policy check.
 
 ## Verified / not verified
 
