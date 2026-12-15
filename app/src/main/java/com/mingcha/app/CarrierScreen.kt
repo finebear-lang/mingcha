@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,7 +87,7 @@ fun CarrierScreen(snap: Snapshot?, onOpenApp: (String) -> Unit) {
                 Text("上报组件", style = MaterialTheme.typography.headlineSmall, color = MC.Text)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "运营商和系统组件在本机的情况；只读，不代你操作",
+                    "运营商和系统组件在本机的情况；要卸载去「清理」页",
                     style = MaterialTheme.typography.bodySmall,
                     color = MC.Dim,
                 )
@@ -222,7 +221,7 @@ private fun FoundComponentCard(status: CarrierStatus, onOpenApp: (String) -> Uni
             }
 
             Spacer(Modifier.height(12.dp))
-            RemovalSection(c, status.packageApps.isNotEmpty())
+            RemovalSection(c, status.packageApps.map { it.pkg })
 
             Spacer(Modifier.height(12.dp))
             BlockSection(c)
@@ -295,17 +294,19 @@ private fun AppHitRow(app: AppEntry, markers: List<String>, onOpenApp: (String) 
 }
 
 @Composable
-private fun RemovalSection(c: CarrierComponent, hasPackageHit: Boolean) {
+private fun RemovalSection(c: CarrierComponent, foundPackages: List<String>) {
+    val hasPackageHit = foundPackages.isNotEmpty()
+    val applicable = c.removals.filter { r -> foundPackages.any { pkg -> r.command.contains(pkg) } }
     Text("怎么卸载 / 停用", style = MaterialTheme.typography.titleSmall, color = MC.Text)
     Spacer(Modifier.height(4.dp))
     when {
-        hasPackageHit && c.removals.isNotEmpty() -> {
+        applicable.isNotEmpty() -> {
             Text(
-                "需要电脑连接手机并打开 USB 调试；命令只供复制，明察不会执行。",
+                "命令只供复制，适合电脑 ADB；要直接在手机上处理，去「清理」页用 Shizuku（需先授权）。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MC.Dim,
             )
-            c.removals.forEach { r ->
+            applicable.forEach { r ->
                 Spacer(Modifier.height(8.dp))
                 Text(r.label, fontSize = 12.sp, color = MC.Text, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(3.dp))
@@ -317,7 +318,14 @@ private fun RemovalSection(c: CarrierComponent, hasPackageHit: Boolean) {
                 }
             }
         }
-        !hasPackageHit && c.removals.isNotEmpty() -> {
+        hasPackageHit -> {
+            Text(
+                "公开资料没有给出这个包的卸载命令；「清理」页可按内置清单用 Shizuku 处理通用情况（受保护组件需 Root 或 Dhizuku）。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MC.Dim,
+            )
+        }
+        c.removals.isNotEmpty() -> {
             Text(
                 "这次只在 APK 里扫到相关地址，没有包名命中；不能确认组件装在哪里，先别按命令处理某个应用。",
                 style = MaterialTheme.typography.bodySmall,
@@ -429,7 +437,7 @@ private fun GeneralGuidanceCard() {
             GuideStep(
                 "02",
                 "再用电脑 ADB",
-                "需要电脑连接手机并打开 USB 调试。命令只影响当前用户，系统分区里的包还在；先记下恢复命令。",
+                "需要电脑连接手机并打开 USB 调试；或者去「清理」页用 Shizuku。命令只影响当前用户，系统分区里的包还在；先记下恢复命令。",
             )
             GuideStep(
                 "03",
@@ -443,7 +451,7 @@ private fun GeneralGuidanceCard() {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "明察只读、不联网，不替你卸载、停用或改 DNS。",
+                "明察不联网；这页只展示事实，卸载 / 停用在「清理」页由你确认后通过 Shizuku 执行。",
                 fontSize = 10.5.sp,
                 color = MC.Dim,
             )
@@ -469,18 +477,6 @@ private fun GuideStep(index: String, title: String, body: String) {
             Spacer(Modifier.height(2.dp))
             Text(body, style = MaterialTheme.typography.bodySmall, color = MC.Dim)
         }
-    }
-}
-
-@Composable
-private fun TagBox(text: String, color: Color) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    ) {
-        Text(text, fontSize = 10.5.sp, color = color)
     }
 }
 

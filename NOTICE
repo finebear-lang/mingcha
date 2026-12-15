@@ -1,7 +1,7 @@
 明察 MingCha
 Copyright 2026 MingCha
 
-本产品包含由第三方开发的软件组件，均以 Apache License 2.0 授权：
+本产品包含由第三方开发的软件组件，以下组件以 Apache License 2.0 授权：
 
 - AndroidX / Jetpack（含 Compose、Activity、Core、Lifecycle）
   Copyright The Android Open Source Project
@@ -11,6 +11,10 @@ Copyright 2026 MingCha
   Copyright JetBrains s.r.o.
   https://kotlinlang.org
 
+- Shizuku API / provider 13.1.5（仅「清理」页使用）
+  Copyright RikkaApps
+  https://github.com/RikkaApps/Shizuku-API
+
 - 测试期使用 Paparazzi（仅用于生成截图，不进入 APK）
   Copyright Square, Inc.
   https://github.com/cashapp/paparazzi
@@ -19,9 +23,39 @@ Copyright 2026 MingCha
 
 本应用内置的上报组件事实数据（app/src/main/assets/carrier-telemetry.json）只收录事实性信息
 （包名、域名、IP、采集字段、触发条件）和处置办法（出自公开资料或 Android 通用做法），
-说明文字由明察自行撰写，不转载来源文章。明察只展示处置办法，不执行卸载、停用或改 DNS。
+说明文字由明察自行撰写，不转载来源文章。运营商组件包名清单与验证状态移植自
+TelemetryCleaner（https://github.com/Eynnzerr/TelemetryCleaner，MIT）；
+「清理」页调用包管理服务的 shellCommand 事务参考了它的 PackageBinder 实现（MIT）。
+「上报」页只展示命令；「清理」页在用户确认后通过 Shizuku 执行清单内的固定操作。
 公开出处：
 
 - 不翻车《中国移动 RegService 是什么？》 https://bufanche.com/guides/cmcc-regservice/
 - 不翻车《OPPO 国行比海外版多了什么？》 https://bufanche.com/guides/oppo-coloros16-system/
 - 不翻车《联通 SystemHelper 不只在小米》 https://bufanche.com/guides/unicom-systemhelper/
+
+## TelemetryCleaner（MIT）
+
+本应用的清理清单与包管理服务调用参考了 Eynnzerr/TelemetryCleaner。
+以下为其许可证原文：
+
+MIT License
+
+Copyright (c) 2026 Eynnzerr
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

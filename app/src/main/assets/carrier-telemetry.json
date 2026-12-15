@@ -1,18 +1,22 @@
 {
-  "version": 1,
-  "updated": "2026-12-14",
-  "licenseNote": "只收录事实性信息（包名、域名、IP、采集字段），并标注公开出处；正文表述由明察自行撰写，不转载原文。",
+  "version": 2,
+  "updated": "2026-12-15",
+  "licenseNote": "只收录事实性信息（包名、域名、IP、采集字段），并标注公开出处；正文表述由明察自行撰写，不转载原文。运营商组件包名清单移植自 TelemetryCleaner（MIT，https://github.com/Eynnzerr/TelemetryCleaner），只取其公开的包名与验证状态。",
   "ipNote": "IP 为 2026-11-26 本机 DNS 解析结果，运营商会变动。",
   "disclaimer": "命中只说明本机存在该组件，或 APK 内出现相关字符串，不等于已确认上传。",
   "entries": [
     {
       "id": "cmcc-regservice",
-      "vendor": "中国移动",
+      "vendor": "中国移动 / 多厂商",
       "name": "RegService（终端管理）",
       "summary": "预装的终端管理客户端。规范要求每 7 天上报一次应用清单与使用情况；代码里有 12 个由服务器下发的采集开关，还能远程下发新代码。",
       "packages": [
         "com.miui.dmregservice",
-        "com.coloros.regservice"
+        "com.coloros.regservice",
+        "com.vivo.devicereg",
+        "com.huawei.regservice",
+        "com.hihonor.regservice",
+        "com.meizu.regservice"
       ],
       "codePackages": [
         "cn.richinfo.dm"
@@ -47,7 +51,8 @@
         "小米/红米位于 /product/priv-app/RegService/，与电话系统共用 android.uid.phone；OPPO/一加/realme 位于 my_stock/app/RegService，设置里看不到，需要 adb 查看。",
         "同一套代码由彩讯（cn.richinfo.dm）开发；vivo 携带 SDK 4.0.8，OPPO ColorOS 16 带 5.0.5，小米 15 的 RegService 为 15.0.9。",
         "第三方真机取证（acxun/hyperos-dm-report）：数据库有 447 行 App 记录；收到心跳后与 117.134.71.39:443 建立 2 条 TLS 连接，上传约 2.3 KB，内容未解密。",
-        "IP 为 2026-11-26 本机解析结果，可能变化。"
+        "IP 为 2026-11-26 本机解析结果，可能变化。",
+        "TelemetryCleaner 还收录了 vivo、华为、荣耀、魅族的终端管理包名；它们只作为同类组件线索，本条采集字段的取证对象是移动 RegService。"
       ],
       "sources": [
         {
@@ -59,6 +64,11 @@
           "title": "不翻车：OPPO 国行比海外版多了什么？",
           "url": "https://bufanche.com/guides/oppo-coloros16-system/",
           "date": "2026-11-16"
+        },
+        {
+          "title": "TelemetryCleaner 内置组件清单",
+          "url": "https://github.com/Eynnzerr/TelemetryCleaner",
+          "date": "2026-12-15"
         }
       ],
       "removals": [
@@ -82,11 +92,17 @@
     },
     {
       "id": "cta-autoregist",
-      "vendor": "中国电信",
+      "vendor": "中国电信 / 多厂商",
       "name": "CTAutoRegist（电信自注册）",
       "summary": "电信自注册组件，上报设备与 SIM 信息。公开资料未记录它采集 App 清单。",
       "packages": [
-        "com.oppo.ctautoregist"
+        "com.oppo.ctautoregist",
+        "com.xiaomi.registration",
+        "com.huawei.android.UEInfoCheck",
+        "com.huawei.android.AutoRegSms",
+        "com.hihonor.android.UEInfoCheck",
+        "com.hihonor.android.AutoRegSms",
+        "cn.nubia.register"
       ],
       "codePackages": [],
       "domains": [
@@ -111,7 +127,8 @@
         "不上传 App 清单。",
         "系统特权：开机自启、隐藏接口白名单。",
         "OPPO 国行版本 16.1.5；代码中的地址为 zzhc.vnet.cn/pi 与 typdm.tydevice.com。",
-        "IP 为 2026-11-26 本机解析结果，可能变化。"
+        "IP 为 2026-11-26 本机解析结果，可能变化。",
+        "TelemetryCleaner 还收录了小米、华为、荣耀、努比亚的电信自注册包名；它们只作为同类组件线索，本条采集字段的取证对象是电信 CTAutoRegist。"
       ],
       "sources": [
         {
@@ -123,6 +140,11 @@
           "title": "不翻车：中国移动 RegService 是什么？",
           "url": "https://bufanche.com/guides/cmcc-regservice/",
           "date": "2026-11-19"
+        },
+        {
+          "title": "TelemetryCleaner 内置组件清单",
+          "url": "https://github.com/Eynnzerr/TelemetryCleaner",
+          "date": "2026-12-15"
         }
       ],
       "removals": [
@@ -180,6 +202,11 @@
           "title": "不翻车：OPPO 国行比海外版多了什么？",
           "url": "https://bufanche.com/guides/oppo-coloros16-system/",
           "date": "2026-11-16"
+        },
+        {
+          "title": "TelemetryCleaner 内置组件清单",
+          "url": "https://github.com/Eynnzerr/TelemetryCleaner",
+          "date": "2026-12-15"
         }
       ],
       "removals": [
@@ -233,6 +260,134 @@
         "可屏蔽它上报的域名 fraud-detection.engine.miui.com、flash.sec.miui.com；系统应用信息里如果「强行停止 / 停用」可点，也可以试。",
         "APK 扫描命中只是说明某个安装包里出现了这些域名，不能直接断定就是它；先看应用详情。"
       ]
+    }
+  ],
+  "cleanup": [
+    {
+      "package": "com.mobiletools.systemhelper",
+      "vendor": "跨厂商",
+      "carrier": "联通",
+      "name": "SystemHelper",
+      "verified": true,
+      "elevated": false,
+      "note": "清单覆盖摩托罗拉、努比亚、OPPO、一加、真我、三星、vivo、小米、中兴、TDTECH、WIKO；TelemetryCleaner 真机实测可卸载。"
+    },
+    {
+      "package": "com.oppo.ctautoregist",
+      "vendor": "OPPO / 一加 / realme",
+      "carrier": "电信",
+      "name": "CTAutoRegist",
+      "verified": true,
+      "elevated": false,
+      "note": "TelemetryCleaner 真机实测可卸载。"
+    },
+    {
+      "package": "com.coloros.regservice",
+      "vendor": "OPPO / 一加 / realme",
+      "carrier": "移动",
+      "name": "RegService",
+      "verified": true,
+      "elevated": false,
+      "note": "TelemetryCleaner 真机实测可卸载。"
+    },
+    {
+      "package": "com.xiaomi.registration",
+      "vendor": "小米 / Redmi / POCO",
+      "carrier": "电信",
+      "name": "小米注册服务",
+      "verified": true,
+      "elevated": false,
+      "note": "电信自注册；社区实测可卸载。"
+    },
+    {
+      "package": "com.miui.dmregservice",
+      "vendor": "小米 / Redmi / POCO",
+      "carrier": "移动",
+      "name": "RegService",
+      "verified": true,
+      "elevated": false,
+      "note": "与电话系统共用 UID；按当前用户卸载后注意 APN、VoLTE 和双卡。"
+    },
+    {
+      "package": "com.vivo.devicereg",
+      "vendor": "vivo / iQOO",
+      "carrier": "移动 / 电信",
+      "name": "Device Management",
+      "verified": true,
+      "elevated": true,
+      "note": "纯 Shizuku（UID 2000）会被系统拦截；需要 Shizuku 以 Root 启动，或 Dhizuku 设备所有者增强（本项目暂未接入 Dhizuku）。"
+    },
+    {
+      "package": "com.huawei.android.UEInfoCheck",
+      "vendor": "华为及旧荣耀",
+      "carrier": "电信（数据）",
+      "name": "UEInfoCheck",
+      "verified": true,
+      "elevated": false,
+      "note": "社区实测可卸载。"
+    },
+    {
+      "package": "com.huawei.android.AutoRegSms",
+      "vendor": "华为及旧荣耀",
+      "carrier": "电信（短信）",
+      "name": "AutoRegSms",
+      "verified": true,
+      "elevated": false,
+      "note": "社区实测可卸载。"
+    },
+    {
+      "package": "com.huawei.regservice",
+      "vendor": "华为",
+      "carrier": "移动",
+      "name": "RegService",
+      "verified": true,
+      "elevated": false,
+      "note": "社区实测可卸载。"
+    },
+    {
+      "package": "com.hihonor.android.UEInfoCheck",
+      "vendor": "荣耀",
+      "carrier": "电信（数据）",
+      "name": "UEInfoCheck",
+      "verified": true,
+      "elevated": false,
+      "note": "社区实测可卸载。"
+    },
+    {
+      "package": "com.hihonor.android.AutoRegSms",
+      "vendor": "荣耀",
+      "carrier": "电信（短信）",
+      "name": "AutoRegSms",
+      "verified": true,
+      "elevated": false,
+      "note": "社区实测可卸载。"
+    },
+    {
+      "package": "com.hihonor.regservice",
+      "vendor": "荣耀",
+      "carrier": "移动",
+      "name": "RegService",
+      "verified": true,
+      "elevated": false,
+      "note": "社区实测可卸载。"
+    },
+    {
+      "package": "com.meizu.regservice",
+      "vendor": "魅族 / Flyme",
+      "carrier": "移动",
+      "name": "RegService",
+      "verified": true,
+      "elevated": false,
+      "note": "TelemetryCleaner 真机实测可卸载。"
+    },
+    {
+      "package": "cn.nubia.register",
+      "vendor": "努比亚（初代红魔）",
+      "carrier": "电信",
+      "name": "Register",
+      "verified": false,
+      "elevated": false,
+      "note": "TelemetryCleaner 标注未验证；卸载前先确认通话与数据。"
     }
   ]
 }

@@ -16,8 +16,8 @@ class CarrierDataTest {
 
     @Test
     fun `数据文件可解析且版本明确`() {
-        assertEquals(1, dataset.version)
-        assertEquals("2026-12-14", dataset.updated)
+        assertEquals(2, dataset.version)
+        assertEquals("2026-12-15", dataset.updated)
         assertEquals(
             listOf("cmcc-regservice", "cta-autoregist", "cu-systemhelper", "mi-security"),
             dataset.entries.map { it.id },
@@ -27,10 +27,28 @@ class CarrierDataTest {
     @Test
     fun `三家运营商和已知包名都在`() {
         assertEquals(
-            listOf("com.miui.dmregservice", "com.coloros.regservice"),
+            listOf(
+                "com.miui.dmregservice",
+                "com.coloros.regservice",
+                "com.vivo.devicereg",
+                "com.huawei.regservice",
+                "com.hihonor.regservice",
+                "com.meizu.regservice",
+            ),
             entry("cmcc-regservice").packages,
         )
-        assertEquals(listOf("com.oppo.ctautoregist"), entry("cta-autoregist").packages)
+        assertEquals(
+            listOf(
+                "com.oppo.ctautoregist",
+                "com.xiaomi.registration",
+                "com.huawei.android.UEInfoCheck",
+                "com.huawei.android.AutoRegSms",
+                "com.hihonor.android.UEInfoCheck",
+                "com.hihonor.android.AutoRegSms",
+                "cn.nubia.register",
+            ),
+            entry("cta-autoregist").packages,
+        )
         assertEquals(listOf("com.mobiletools.systemhelper"), entry("cu-systemhelper").packages)
         assertTrue(entry("cmcc-regservice").domains.contains("fxltsbl.com"))
         assertTrue(entry("cta-autoregist").domains.contains("typdm.tydevice.com"))
@@ -68,6 +86,25 @@ class CarrierDataTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `清理清单覆盖 14 个包且每个包都能在事实表里找到`() {
+        assertEquals(14, dataset.cleanup.size)
+        val names = dataset.cleanup.map { it.pkg }
+        assertEquals(names.size, names.toSet().size)
+        assertEquals(
+            dataset.entries.flatMap { it.packages }.toSet(),
+            names.toSet(),
+        )
+        for (c in dataset.cleanup) {
+            assertTrue("${c.pkg} 缺厂商", c.vendor.isNotBlank())
+            assertTrue("${c.pkg} 缺运营商", c.carrier.isNotBlank())
+            assertTrue("${c.pkg} 缺名称", c.name.isNotBlank())
+            assertTrue("${c.pkg} 缺说明", c.note.isNotBlank())
+        }
+        assertEquals(listOf("com.vivo.devicereg"), dataset.cleanup.filter { it.elevated }.map { it.pkg })
+        assertEquals(listOf("cn.nubia.register"), dataset.cleanup.filter { !it.verified }.map { it.pkg })
     }
 
     @Test

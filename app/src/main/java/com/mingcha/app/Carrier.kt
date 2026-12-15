@@ -64,6 +64,19 @@ data class CarrierHit(
     val markers: List<String>,
 )
 
+/** 一条可在「清理」页处理的已知遥测组件包。 */
+data class CleanupEntry(
+    val pkg: String,
+    val vendor: String,
+    val carrier: String,
+    val name: String,
+    /** TelemetryCleaner 是否标注已真机验证。 */
+    val verified: Boolean,
+    /** 纯 shell（UID 2000）会被系统拦截，仅 Root / Dhizuku 可处理。 */
+    val elevated: Boolean,
+    val note: String,
+)
+
 data class CarrierDataset(
     val version: Int,
     val updated: String,
@@ -71,6 +84,8 @@ data class CarrierDataset(
     val ipNote: String,
     val disclaimer: String,
     val entries: List<CarrierComponent>,
+    /** 可清理的遥测组件包清单（「清理」页用）。 */
+    val cleanup: List<CleanupEntry> = emptyList(),
 )
 
 /** 读取内置的 carrier-telemetry.json（资产，不联网）。 */
@@ -137,6 +152,17 @@ object CarrierTelemetry {
             ipNote = root.optString("ipNote"),
             disclaimer = root.optString("disclaimer"),
             entries = entries,
+            cleanup = root.optJSONArray("cleanup").objects().map { o ->
+                CleanupEntry(
+                    pkg = o.optString("package"),
+                    vendor = o.optString("vendor"),
+                    carrier = o.optString("carrier"),
+                    name = o.optString("name"),
+                    verified = o.optBoolean("verified", false),
+                    elevated = o.optBoolean("elevated", false),
+                    note = o.optString("note"),
+                )
+            },
         )
     }
 

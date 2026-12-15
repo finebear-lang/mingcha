@@ -177,6 +177,18 @@ fun AppIcon(pkg: String, label: String? = null, size: Dp = 44.dp, modifier: Modi
 }
 
 @Composable
+fun TagBox(text: String, color: Color) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(text, fontSize = 10.5.sp, color = color)
+    }
+}
+
+@Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(
         modifier = modifier.fillMaxWidth(),

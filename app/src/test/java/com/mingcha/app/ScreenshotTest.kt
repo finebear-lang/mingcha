@@ -2,6 +2,8 @@ package com.mingcha.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
@@ -32,11 +34,44 @@ class ScreenshotTest {
         theme = "android:Theme.Material.NoActionBar",
     )
 
-    private val carrierComponents: List<CarrierComponent> by lazy {
+    private val dataset: CarrierDataset by lazy {
         CarrierTelemetry.parse(
             File("src/main/assets/carrier-telemetry.json").readText(Charsets.UTF_8)
-        ).entries
+        )
     }
+
+    private val carrierComponents: List<CarrierComponent> get() = dataset.entries
+
+    /** 演示：两个已安装、一个已停用、一个按用户卸载过，其余本机没有。 */
+    private val cleanupRows: List<CleanupRow> by lazy {
+        val installed = setOf("com.miui.dmregservice", "com.mobiletools.systemhelper")
+        val disabled = setOf("com.oppo.ctautoregist")
+        val uninstalled = setOf("com.xiaomi.registration")
+        dataset.cleanup.map { entry ->
+            CleanupRow(
+                entry,
+                when {
+                    entry.pkg in installed -> CleanupState.INSTALLED
+                    entry.pkg in disabled -> CleanupState.DISABLED
+                    entry.pkg in uninstalled -> CleanupState.UNINSTALLED
+                    else -> CleanupState.ABSENT
+                },
+            )
+        }
+    }
+
+    private val cleanupUi = CleanupUi(
+        rows = cleanupRows,
+        privilege = CleanupPrivilege.Ready(2000),
+        logs = listOf(
+            CleanupLog(
+                title = "已卸载 com.xiaomi.registration",
+                ok = true,
+                detail = "pm uninstall --user 0 com.xiaomi.registration\n退出码：0\nSuccess\n\n当前状态：已卸载，可恢复",
+                packageName = "com.xiaomi.registration",
+            )
+        ),
+    )
 
     private fun app(
         pkg: String,
@@ -249,6 +284,24 @@ class ScreenshotTest {
     @Test
     fun about() = shot {
         AboutScreen(demo, "1.2.0")
+    }
+
+    @Test
+    fun bottomBar() = shot {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.weight(1f))
+            BottomBar(Dest.Clean) {}
+        }
+    }
+
+    @Test
+    fun cleanup() = shot {
+        CleanupScreen(cleanupUi)
+    }
+
+    @Test
+    fun cleanupLight() = shot(light = true) {
+        CleanupScreen(cleanupUi)
     }
 
     // 浅色主题：同一份数据、同一套布局，只换配色。用来盯对比度和漏改的深色硬编码。

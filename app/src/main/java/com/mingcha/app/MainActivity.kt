@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
@@ -87,6 +88,7 @@ sealed interface Dest {
     data object Apps : Dest
     data object Perms : Dest
     data object Carrier : Dest
+    data object Clean : Dest
     data object About : Dest
     data class Detail(val pkg: String) : Dest
 }
@@ -154,7 +156,7 @@ fun MingChaApp(
     }
 
     val topLevel = dest is Dest.Home || dest is Dest.Apps || dest is Dest.Perms ||
-        dest is Dest.Carrier || dest is Dest.About
+        dest is Dest.Carrier || dest is Dest.Clean || dest is Dest.About
 
     Scaffold(
         containerColor = MC.Bg,
@@ -206,6 +208,8 @@ fun MingChaApp(
                     dest = Dest.Detail(pkg)
                 }
 
+                Dest.Clean -> CleanupRoute(onChanged = refresh)
+
                 Dest.About -> AboutScreen(
                     snap = snap,
                     themeMode = themeMode,
@@ -242,7 +246,7 @@ fun MingChaApp(
 }
 
 @Composable
-private fun BottomBar(current: Dest, onSelect: (Dest) -> Unit) {
+fun BottomBar(current: Dest, onSelect: (Dest) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -251,21 +255,28 @@ private fun BottomBar(current: Dest, onSelect: (Dest) -> Unit) {
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        NavItem(Icons.Filled.Home, "首页", current is Dest.Home) { onSelect(Dest.Home) }
-        NavItem(Icons.Filled.List, "应用", current is Dest.Apps) { onSelect(Dest.Apps) }
-        NavItem(Icons.Filled.Lock, "权限", current is Dest.Perms) { onSelect(Dest.Perms) }
-        NavItem(Icons.Filled.Warning, "上报", current is Dest.Carrier) { onSelect(Dest.Carrier) }
-        NavItem(Icons.Filled.Info, "关于", current is Dest.About) { onSelect(Dest.About) }
+        NavItem(Icons.Filled.Home, "首页", current is Dest.Home, modifier = Modifier.weight(1f)) { onSelect(Dest.Home) }
+        NavItem(Icons.Filled.List, "应用", current is Dest.Apps, modifier = Modifier.weight(1f)) { onSelect(Dest.Apps) }
+        NavItem(Icons.Filled.Lock, "权限", current is Dest.Perms, modifier = Modifier.weight(1f)) { onSelect(Dest.Perms) }
+        NavItem(Icons.Filled.Warning, "上报", current is Dest.Carrier, modifier = Modifier.weight(1f)) { onSelect(Dest.Carrier) }
+        NavItem(Icons.Filled.Delete, "清理", current is Dest.Clean, modifier = Modifier.weight(1f)) { onSelect(Dest.Clean) }
+        NavItem(Icons.Filled.Info, "关于", current is Dest.About, modifier = Modifier.weight(1f)) { onSelect(Dest.About) }
     }
 }
 
 @Composable
-private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 5.dp),
+            .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
