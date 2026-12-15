@@ -34,6 +34,14 @@ data class CleanupLog(
     val packageName: String = "",
 )
 
+/** 内置的 Shizuku 管理器（assets 里的原始 APK，未修改）。 */
+object ShizukuBundle {
+    const val VERSION = "13.6.0"
+    const val ASSET = "shizuku-$VERSION.apk"
+    const val SIZE = 2_571_773L
+    const val SHA256 = "6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f"
+}
+
 object Cleanup {
     /**
      * 拼出给包管理服务的参数。包名必须在内置清理清单里：

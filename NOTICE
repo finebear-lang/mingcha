@@ -15,6 +15,13 @@ Copyright 2026 MingCha
   Copyright RikkaApps
   https://github.com/RikkaApps/Shizuku-API
 
+- Shizuku 管理器 APK 13.6.0（在 assets 里原样分发，用于明察内引导安装）
+  Copyright RikkaApps
+  https://github.com/RikkaApps/Shizuku
+  文件：app/src/main/assets/shizuku-13.6.0.apk
+  大小：2,571,773 字节
+  SHA256：6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f
+
 - 测试期使用 Paparazzi（仅用于生成截图，不进入 APK）
   Copyright Square, Inc.
   https://github.com/cashapp/paparazzi
@@ -27,6 +34,7 @@ Copyright 2026 MingCha
 TelemetryCleaner（https://github.com/Eynnzerr/TelemetryCleaner，MIT）；
 「清理」页调用包管理服务的 shellCommand 事务参考了它的 PackageBinder 实现（MIT）。
 「上报」页只展示命令；「清理」页在用户确认后通过 Shizuku 执行清单内的固定操作。
+内置的 Shizuku 管理器 APK 未做修改，安装由系统 PackageInstaller 完成并需用户确认。
 公开出处：
 
 - 不翻车《中国移动 RegService 是什么？》 https://bufanche.com/guides/cmcc-regservice/

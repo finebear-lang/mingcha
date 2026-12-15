@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +32,7 @@ fun CleanupRoute(onChanged: () -> Unit = {}) {
     var rows by remember { mutableStateOf<List<CleanupRow>>(emptyList()) }
     var privilege by remember { mutableStateOf<CleanupPrivilege>(CleanupPrivilege.Checking) }
     var busyPkg by remember { mutableStateOf<String?>(null) }
+    var shizukuInstalled by remember { mutableStateOf(false) }
     var logs by remember { mutableStateOf<List<CleanupLog>>(emptyList()) }
     var scanning by remember { mutableStateOf(true) }
     var tick by remember { mutableIntStateOf(0) }
@@ -38,6 +41,7 @@ fun CleanupRoute(onChanged: () -> Unit = {}) {
 
     fun refreshPrivilege() {
         privilege = Privilege.state()
+        shizukuInstalled = ShizukuInstaller.isInstalled(ctx)
     }
 
     val received =
@@ -124,10 +128,38 @@ fun CleanupRoute(onChanged: () -> Unit = {}) {
             busyPkg = busyPkg,
             logs = logs,
             scanning = scanning,
+            shizukuInstalled = shizukuInstalled,
         ),
         onRequestPermission = {
             Privilege.requestPermission()
             main.postDelayed({ refreshPrivilege() }, 500)
+        },
+        onInstallShizuku = {
+            if (!ctx.packageManager.canRequestPackageInstalls()) {
+                try {
+                    ctx.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:${ctx.packageName}"),
+                        )
+                    )
+                    Toast.makeText(ctx, "允许明察安装应用后，回来再点一次", Toast.LENGTH_LONG).show()
+                } catch (_: Throwable) {
+                    Toast.makeText(ctx, "无法打开安装权限设置", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { ShizukuInstaller.install(ctx) }
+                    } catch (t: Throwable) {
+                        Toast.makeText(
+                            ctx,
+                            "Shizuku 安装包准备失败：${t.message ?: "未知错误"}",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
         },
         onOpenShizuku = {
             val launch = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.manager")

@@ -304,6 +304,17 @@ class ScreenshotTest {
         CleanupScreen(cleanupUi)
     }
 
+    /** Shizuku 未安装：卡片应显示「安装内置 Shizuku」，而不是浏览器链接。 */
+    @Test
+    fun cleanupInstallShizuku() = shot {
+        CleanupScreen(
+            cleanupUi.copy(
+                privilege = CleanupPrivilege.NoShizuku,
+                shizukuInstalled = false,
+            )
+        )
+    }
+
     // 浅色主题：同一份数据、同一套布局，只换配色。用来盯对比度和漏改的深色硬编码。
     @Test
     fun homeLight() = shot(light = true) {

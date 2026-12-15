@@ -43,6 +43,8 @@ data class CleanupUi(
     val busyPkg: String? = null,
     val logs: List<CleanupLog> = emptyList(),
     val scanning: Boolean = false,
+    /** Shizuku 管理器是否已安装（决定按钮是「安装内置 Shizuku」还是「打开 Shizuku」）。 */
+    val shizukuInstalled: Boolean = false,
 )
 
 /** 只读地展示状态；所有会改系统的事都由回调交给上层，确认弹窗也在这里。 */
@@ -50,6 +52,7 @@ data class CleanupUi(
 fun CleanupScreen(
     ui: CleanupUi,
     onRequestPermission: () -> Unit = {},
+    onInstallShizuku: () -> Unit = {},
     onOpenShizuku: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onUninstall: (CleanupEntry) -> Unit = {},
@@ -85,7 +88,14 @@ fun CleanupScreen(
         }
 
         item {
-            ShizukuCard(ui.privilege, onRequestPermission, onOpenShizuku, onRefresh)
+            ShizukuCard(
+                privilege = ui.privilege,
+                installed = ui.shizukuInstalled,
+                onRequestPermission = onRequestPermission,
+                onInstallShizuku = onInstallShizuku,
+                onOpenShizuku = onOpenShizuku,
+                onRefresh = onRefresh,
+            )
         }
 
         item {
@@ -213,7 +223,9 @@ private fun stateOrder(state: CleanupState): Int = when (state) {
 @Composable
 private fun ShizukuCard(
     privilege: CleanupPrivilege,
+    installed: Boolean,
     onRequestPermission: () -> Unit,
+    onInstallShizuku: () -> Unit,
     onOpenShizuku: () -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -223,7 +235,7 @@ private fun ShizukuCard(
                 Text("Shizuku", style = MaterialTheme.typography.titleMedium, color = MC.Text, modifier = Modifier.weight(1f))
                 when (privilege) {
                     CleanupPrivilege.Checking -> TagBox("检查中", MC.Dim)
-                    CleanupPrivilege.NoShizuku -> TagBox("未连接", MC.Amber)
+                    CleanupPrivilege.NoShizuku -> TagBox(if (installed) "未运行" else "未安装", MC.Amber)
                     CleanupPrivilege.Denied -> TagBox("未授权", MC.Amber)
                     is CleanupPrivilege.Ready -> TagBox("已授权", MC.Mint)
                 }
@@ -233,7 +245,11 @@ private fun ShizukuCard(
                 when (privilege) {
                     CleanupPrivilege.Checking -> "正在检查 Shizuku 状态…"
                     CleanupPrivilege.NoShizuku ->
-                        "没有检测到运行中的 Shizuku。安装并启动后点「重新检测」；Android 11 及以上可以在开发者选项的无线调试里启动，不用电脑。"
+                        if (installed) {
+                            "Shizuku 已安装，但服务没在运行。打开 Shizuku，在开发者选项的无线调试里启动，再回来点「重新检测」；Android 11 及以上不用电脑。"
+                        } else {
+                            "Shizuku 还没安装。明查内置了 v${ShizukuBundle.VERSION} 安装包，点「安装内置 Shizuku」后仍需在系统弹窗里确认一次；装好再打开它，在无线调试里启动。"
+                        }
                     CleanupPrivilege.Denied ->
                         "已连上 Shizuku，明察还没有权限。点「请求授权」，在弹窗里允许。"
                     is CleanupPrivilege.Ready -> if (privilege.uid == 0) {
@@ -257,7 +273,11 @@ private fun ShizukuCard(
                     TextButton(onClick = onRequestPermission) { Text("请求授权", color = MC.Primary) }
                 }
                 if (privilege is CleanupPrivilege.NoShizuku) {
-                    TextButton(onClick = onOpenShizuku) { Text("安装 / 打开 Shizuku", color = MC.Primary) }
+                    if (installed) {
+                        TextButton(onClick = onOpenShizuku) { Text("打开 Shizuku", color = MC.Primary) }
+                    } else {
+                        TextButton(onClick = onInstallShizuku) { Text("安装内置 Shizuku", color = MC.Primary) }
+                    }
                 }
                 TextButton(onClick = onRefresh) { Text("重新检测", color = MC.Dim) }
             }

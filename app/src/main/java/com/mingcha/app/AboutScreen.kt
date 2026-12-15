@@ -81,7 +81,7 @@ fun AboutScreen(
         SectionHeader("三条硬规矩")
         Spacer(Modifier.height(8.dp))
         Rule("01", "没有网络权限", "清单里不申请 INTERNET。不是「承诺不上传」，是系统不给这个能力。")
-        Rule("02", "改系统要你点头", "观察是只读的；卸载 / 停用只在弹窗确认后通过 Shizuku 执行，不偷偷改。")
+        Rule("02", "改系统要你点头", "观察是只读的；卸载 / 停用只在弹窗确认后通过 Shizuku 执行。装内置 Shizuku 也走系统安装器。")
         Rule("03", "数据不出手机", "统计存在本机数据库，保留 90 天；随时可以一键清空，导出由你自己决定发给谁。")
 
         Spacer(Modifier.height(18.dp))
@@ -224,7 +224,7 @@ fun AboutScreen(
 
         Spacer(Modifier.height(24.dp))
         Text(
-            "明察 $version · Apache-2.0 · 单模块、无广告 · 第三方只有 Shizuku API（Apache-2.0）",
+            "明察 $version · Apache-2.0 · 单模块、无广告 · 第三方只有 Shizuku（API + 内置安装包，Apache-2.0）",
             style = MaterialTheme.typography.bodySmall,
             color = MC.Dim.copy(alpha = 0.7f),
         )

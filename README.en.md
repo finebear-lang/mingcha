@@ -20,7 +20,7 @@ An Android tool for inspecting app behaviour and cleaning known telemetry compon
 | App detail | Risk bar with an **expandable breakdown (where every point comes from)**, foreground time today, traffic today, **a 14-day trend (time / traffic)**, APK size, special access (accessibility / notification listener / device admin / overlay / usage access / battery whitelist), permission list, installer and install date, **a facts card for known reporting components (shown when the package name matches or the APK contains a known address, with collection fields and sources)**, shortcut to the system app-info page |
 | Permissions | Grouped by permission: how many apps hold each one, tap to see the list |
 | Reporting | Whether the known carrier / system reporting components are present on this phone, split into package-name hits and APK-content hits (including the app that matched); uninstall / disable commands (PC + ADB required), addresses to block and caveats |
-| Cleanup | Status of TelemetryCleaner's 14-package list for the current user; uninstall / disable / restore through Shizuku, showing the command, exit code and output; every uninstall asks for confirmation, and buttons are disabled until authorised |
+| Cleanup | Status of TelemetryCleaner's 14-package list for the current user; installs the bundled Shizuku manager v13.6.0 if it is missing; uninstall / disable / restore through Shizuku, showing the command, exit code and output; every uninstall asks for confirmation, and buttons are disabled until authorised |
 | About | The three rules, current status (including APK content scan progress), **appearance (follow system / dark / light)**, JSON export via the system share sheet |
 
 ## Risk model
@@ -47,6 +47,8 @@ Since 1.6.0 the bottom bar has a dedicated "Reporting" tab. It summarises each c
 
 Since 1.7.0 the bottom bar also has a "Cleanup" tab. Through [Shizuku](https://github.com/RikkaApps/Shizuku), it calls the package manager service as shell (UID 2000, or UID 0 when Shizuku was started with root) with `uninstall` / `disable-user` / `install-existing` / `enable`. A failed uninstall falls back to disable. Operations affect only the current user (user 0); the system partition copy remains and can be restored. Every uninstall asks for confirmation, and the app remembers packages it removed so they stay restorable. ROM-protected components such as vivo's `com.vivo.devicereg` are blocked under plain shell identity; the page marks them and they need root or Dhizuku.
 
+If Shizuku is not installed, the Cleanup tab shows "Install bundled Shizuku": the app ships an unmodified Shizuku manager v13.6.0 APK (2,571,773 bytes, SHA256 `6e273ab0…b790f`). The button hands it to the system PackageInstaller, which still asks for confirmation. Afterwards you still have to open Shizuku and start its service via wireless debugging; Android does not let MingCha start a privileged service for you.
+
 Detection has two layers:
 
 - **Package-name match** against installed apps (the 14 known packages across the three carriers).
@@ -64,16 +66,17 @@ Rendered from the real Compose code with Paparazzi + layoutlib — not mockups. 
 | ![App detail](dist/screenshots/03-应用详情.png) | ![Permissions](dist/screenshots/04-权限总览.png) |
 | ![Light theme](dist/screenshots/06-浅色首页.png) | ![Score breakdown](dist/screenshots/07-算分过程.png) |
 | ![上报组件](dist/screenshots/08-上报组件.png) | ![Reporting tab](dist/screenshots/09-上报专栏.png) |
-| ![Cleanup tab](dist/screenshots/10-清理页.png) | |
+| ![Cleanup tab](dist/screenshots/10-清理页.png) | ![Install bundled Shizuku](dist/screenshots/11-安装Shizuku.png) |
 
 Real-device screenshots: [1.5.0 facts card](dist/screenshots/device-1.5.0-regservice.png) · [1.5.0 breakdown](dist/screenshots/device-1.5.0-breakdown.png) · [1.6.0 Reporting tab](dist/screenshots/device-1.6.0-reporting.png) · [1.6.0 handling guidance](dist/screenshots/device-1.6.0-reporting-guide.png)
 
 ## Permissions
 
-Two business permissions:
+Three business permissions:
 
 - `QUERY_ALL_PACKAGES` — required on Android 11+ to list every installed app
 - `PACKAGE_USAGE_STATS` — a special access the user grants in system settings; without it the app still works, usage and traffic simply show as not granted
+- `REQUEST_INSTALL_PACKAGES` — only used to install the bundled Shizuku manager v13.6.0; Android asks you to allow MingCha to install apps and then confirms the install once more
 
 The Shizuku SDK also brings in `moe.shizuku.manager.permission.API_V23`, used to request Shizuku authorisation; it has no effect when Shizuku is not installed. AndroidX automatically adds a `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` used only by this app.
 
@@ -88,7 +91,8 @@ The Shizuku SDK also brings in `moe.shizuku.manager.permission.API_V23`, used to
 | Export | Uses the system share sheet (`ACTION_SEND`); whether it leaves, and to whom, is the user's decision |
 | Exported components | The launcher is `exported="true"`; the Shizuku provider is exported as required by Shizuku and protected by `INTERACT_ACROSS_USERS_FULL` |
 | Cleanup | Only fixed operations on package names from the built-in list; every uninstall asks for confirmation; only the removed-package record is stored in local SharedPreferences | Command arguments are generated from the list and never accept external package names; the operation log is only displayed, never written to disk |
-| Permissions | Two business permissions plus the Shizuku API permission, none of them a runtime-sensitive one | No camera, microphone, contacts or location |
+| Bundled installer | The only bundled binary is an unmodified Shizuku v13.6.0 APK; a unit test pins its size and SHA256; it is installed through PackageInstaller and nothing else is installed | The user must allow and confirm the install; MingCha still has no network access and cannot start Shizuku's privileged service |
+| Permissions | Three business permissions plus the Shizuku API permission, none of them a runtime-sensitive one | No camera, microphone, contacts or location |
 
 ## Build
 
@@ -105,7 +109,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 - Kotlin 2.0.21 / AGP 8.7.3 / Gradle 8.9 (wrapper included) / JDK 17
 - minSdk 26 (Android 8.0), targetSdk 35
-- R8 minification + resource shrinking on release; single module, no ads, no analytics; the only third-party SDK is Shizuku API
+- R8 minification + resource shrinking on release; single module, no ads, no analytics; the only third-party SDK is Shizuku (API plus the bundled manager APK v13.6.0)
 
 Build output lands in `app/build/outputs/apk/release/`. The signed APK is attached to [Releases](https://github.com/finebear-lang/mingcha/releases/latest); the repository only keeps the Paparazzi-rendered screenshots under `dist/screenshots/`.
 
@@ -167,6 +171,8 @@ app/src/main/java/com/mingcha/app/
 ├── CleanupRoute.kt   Shizuku listeners and Cleanup tab state
 ├── CleanupScreen.kt  Cleanup tab (confirmation, log, guidance)
 ├── Privilege.kt      Shizuku state and package-manager service calls
+├── ShizukuInstaller.kt  installs the bundled Shizuku through PackageInstaller
+├── ShizukuInstallReceiver.kt  receives the system install status
 ├── Models.kt         AppEntry / Snapshot and friends
 ├── HomeScreen.kt     home
 ├── AppsScreen.kt     app list
@@ -190,7 +196,7 @@ Two fixes came out of it: consistent wording, and 48dp touch targets.
 - AGP 8.7.3 / Gradle 8.9 / JDK 17
 - R8 (release minification + resource shrinking)
 - SQLiteOpenHelper for history, no third-party database or chart library
-- Shizuku API 13.1.5 (Apache-2.0, used only by the Cleanup tab)
+- Shizuku API 13.1.5 + bundled manager APK 13.6.0 (Apache-2.0, used only by the Cleanup tab)
 - minSdk 26 (Android 8.0) / targetSdk 35
 - Single module, no networking library, no ad SDK
 
@@ -206,7 +212,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin / Shizuku) and their
 - Traffic figures come from `NetworkStatsManager`; some ROMs restrict the mobile query without a SIM, in which case it is skipped silently.
 - The risk score is a heuristic for ordering, not a verdict: it only answers "who should I look at first".
 - History comes from the system's daily aggregates: it is lost when you change device, clear data or reinstall, and there is no cloud sync. Some ROMs drop days; the UI does not pretend otherwise.
-- Cleaning needs Shizuku: it must be restarted after every reboot, and on Android 10 or lower it needs a computer to start via ADB. Without Shizuku the Cleanup tab is read-only. Whether disable / uninstall works depends on the model and ROM; ROM-protected components are blocked under plain shell identity and need root or Dhizuku.
+- Cleaning needs Shizuku: it must be restarted after every reboot, and on Android 10 or lower it needs a computer to start via ADB. If Shizuku is not installed, the Cleanup tab can install the bundled v13.6.0, but you still have to allow and confirm the install and start the service yourself; without it the cleanup buttons are disabled. Whether disable / uninstall works depends on the model and ROM; ROM-protected components are blocked under plain shell identity and need root or Dhizuku.
 - Commands on the Reporting tab still need a computer and ADB; the Cleanup tab uses Shizuku and needs no computer on Android 11+.
 - `QUERY_ALL_PACKAGES` is a sensitive permission for Google Play. This build is meant for sideloading, personal use or F-Droid, not for a Play listing.
 
@@ -214,7 +220,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin / Shizuku) and their
 
 **Verified on a real device:** installed and run on a Xiaomi M332BF (Android 17, API 37); went through Home, Apps, Detail and Permissions; checked both the granted and revoked states, the 14-day backfill, the time/traffic toggle and history rebuild, and the numbers match the system's usage events. 1.5.0 verified RegService package-name detection, the facts card and the "reporting component 25" risk part on the same phone; the APK content scan finished for 454 apps (about 5 minutes). 1.6.0 verified the new Reporting tab: four components hit (two by package name, two only by addresses inside APKs), with uninstall / disable commands, blocking addresses and the general guidance rendered correctly.
 
-**Verified in the build:** Gradle build, R8, APK signature, two business permissions plus the Shizuku API permission with no `INTERNET`, screenshot tests, CI. For 1.7.0 the Cleanup tab builds and passes unit and screenshot tests, but real-device uninstall is not verified yet (as of 2026-12-15, awaiting Shizuku authorisation).
+**Verified in the build:** Gradle build, R8, APK signature, three business permissions plus the Shizuku API permission with no `INTERNET`, a unit test pinning the bundled Shizuku size / SHA256, screenshot tests, CI. For 1.7.0 the Cleanup tab and bundled-install flow build and pass unit and screenshot tests, but real-device uninstall is not verified yet (as of 2026-12-15, awaiting Shizuku authorisation).
 
 **Not verified:** how other vendors' ROMs aggregate usage (Huawei / OPPO / Samsung may bucket differently), Android 8–10 devices, 90-day rolling performance, and the time/heat cost of a full APK scan on other devices.
 
@@ -222,7 +228,7 @@ Third-party components (AndroidX / Jetpack Compose / Kotlin / Shizuku) and their
 
 | When | Version | What changed |
 |---|---|---|
-| 2026-12-15 | **1.7.0** | New "Cleanup" tab: uninstall / disable / restore telemetry components under the current user via Shizuku, no root (14-package list from TelemetryCleaner); a failed uninstall falls back to disable; every operation asks for confirmation and shows the command, exit code and output; adds `moe.shizuku.manager.permission.API_V23` (brought in by the SDK) |
+| 2026-12-15 | **1.7.0** | New "Cleanup" tab: uninstall / disable / restore telemetry components under the current user via Shizuku, no root (14-package list from TelemetryCleaner); bundles the Shizuku manager v13.6.0 APK and guides installation through the system installer; a failed uninstall falls back to disable; every operation asks for confirmation and shows the command, exit code and output; adds `REQUEST_INSTALL_PACKAGES` and `moe.shizuku.manager.permission.API_V23` (the latter brought in by the SDK) |
 | 2026-12-14 | **1.6.0** | New "Reporting" tab in the bottom bar: per-component package-name hits, APK-content hits and misses; uninstall / disable / restore commands, domains and IPs to block, and caveats; read-only, it never executes them |
 | 2026-12-14 | **1.5.0** | Known reporting-component detection: four documented carrier/system components, package-name matching plus static APK scanning for domains / IPs / code packages, a facts card with collection fields and sources, and a new risk-score item "reporting component / address trace" |
 | 2026-12-11 | **1.4.0** | Light theme (follow system / dark / light); score breakdown expandable on Home and Detail, with a single `RiskModel` implementation |
