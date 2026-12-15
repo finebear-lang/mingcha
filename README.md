@@ -96,9 +96,9 @@ Shizuku SDK 还带入 `moe.shizuku.manager.permission.API_V23`，用来请求 Sh
 
 | | |
 |---|---|
-| ![首页](dist/screenshots/01-首页.png) | ![应用详情](dist/screenshots/03-应用详情.png) |
-| ![上报专栏](dist/screenshots/09-上报专栏.png) | ![清理页](dist/screenshots/10-清理页.png) |
-| ![安装内置 Shizuku](dist/screenshots/11-安装Shizuku.png) | ![浅色首页](dist/screenshots/06-浅色首页.png) |
+| ![首页](dist/screenshots/01-home.png) | ![应用详情](dist/screenshots/03-detail.png) |
+| ![上报专栏](dist/screenshots/09-reporting-tab.png) | ![清理页](dist/screenshots/10-cleanup.png) |
+| ![安装内置 Shizuku](dist/screenshots/11-install-shizuku.png) | ![浅色首页](dist/screenshots/06-light-home.png) |
 
 真机截图：[1.5.0 事实卡](dist/screenshots/device-1.5.0-regservice.png) · [1.5.0 算分拆解](dist/screenshots/device-1.5.0-breakdown.png) · [1.6.0 上报专栏](dist/screenshots/device-1.6.0-reporting.png) · [1.6.0 处置说明](dist/screenshots/device-1.6.0-reporting-guide.png)
 

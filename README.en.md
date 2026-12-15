@@ -96,9 +96,9 @@ Rendered from the real Compose code with Paparazzi + layoutlib; sample data is f
 
 | | |
 |---|---|
-| ![Home](dist/screenshots/01-首页.png) | ![App detail](dist/screenshots/03-应用详情.png) |
-| ![Reporting tab](dist/screenshots/09-上报专栏.png) | ![Cleanup tab](dist/screenshots/10-清理页.png) |
-| ![Install bundled Shizuku](dist/screenshots/11-安装Shizuku.png) | ![Light home](dist/screenshots/06-浅色首页.png) |
+| ![Home](dist/screenshots/01-home.png) | ![App detail](dist/screenshots/03-detail.png) |
+| ![Reporting tab](dist/screenshots/09-reporting-tab.png) | ![Cleanup tab](dist/screenshots/10-cleanup.png) |
+| ![Install bundled Shizuku](dist/screenshots/11-install-shizuku.png) | ![Light home](dist/screenshots/06-light-home.png) |
 
 Real-device screenshots: [1.5.0 facts card](dist/screenshots/device-1.5.0-regservice.png) · [1.5.0 breakdown](dist/screenshots/device-1.5.0-breakdown.png) · [1.6.0 Reporting tab](dist/screenshots/device-1.6.0-reporting.png) · [1.6.0 handling guidance](dist/screenshots/device-1.6.0-reporting-guide.png)
 
